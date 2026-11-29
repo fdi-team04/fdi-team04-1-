@@ -1,0 +1,78 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>현황 점검과 월요일 준비</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap">
+<style>
+body{font-family:'Gowun Dodum',sans-serif;font-size:10.3pt;line-height:1.72;color:#2B2B2B;margin:0;}
+.top{display:flex;justify-content:space-between;font-size:9pt;color:#7A7A7A;border-bottom:1px solid #BDBDBD;padding-bottom:1.5mm;margin-bottom:7mm;}
+h1{font-family:'Jua',sans-serif;font-weight:400;font-size:22pt;margin:0 0 1mm;color:#2E4A62;}
+.meta{font-size:9.5pt;color:#6B6B6B;margin-bottom:5mm;}
+h2{font-family:'Jua',sans-serif;font-weight:400;font-size:14.5pt;color:#2E4A62;margin:8mm 0 2mm;page-break-after:avoid;}
+h3{font-family:'Jua',sans-serif;font-weight:400;font-size:11pt;color:#555;margin:3.5mm 0 1mm;page-break-after:avoid;}
+.lead{border-top:1px solid #D5D5D5;border-bottom:1px solid #D5D5D5;padding:2.5mm 0;margin:3mm 0;}
+table{border-collapse:collapse;width:100%;margin:2mm 0;font-size:9.6pt;}
+tr{page-break-inside:avoid;}
+th,td{border-bottom:1px solid #DADADA;padding:1.6mm 2mm;text-align:left;vertical-align:top;}
+th{font-family:'Jua',sans-serif;font-weight:400;color:#444;border-bottom:1.5px solid #8A9BAA;background:#F4F6F8;}
+.q{font-family:'Jua',sans-serif;color:#9A5B22;}
+.fix{color:#2E6B3E;}
+.warn{background:#FBF3E8;border-radius:3mm;padding:2.5mm 4mm;margin:2mm 0;page-break-inside:avoid;}
+.guess{color:#8A8A8A;font-size:9pt;}
+ul,ol{margin:1mm 0;padding-left:6mm;} li{margin:0.8mm 0;}
+.em{font-family:'Jua',sans-serif;color:#2E4A62;}
+.chk{color:#2E6B3E;font-size:9.3pt;} .pb{page-break-before:always;}</style></head><body>
+<div class="top"><span>금융데이터인텔리전스 4팀</span><span>2026. 11. 29</span></div>
+<h1>현황 점검과 월요일(11/30) 준비</h1>
+<div class="meta">작성: 위영섭 · 11/26 총정리 이후 진행 반영</div>
+
+<div class="lead"><span class="em">한 줄 요약</span><br>
+외부 데이터(DART 재무제표, 업종)는 수집이 끝났고, 판정해 보니 <b>추가로 채택할 변수는 없다</b>. 최종 변수는 <b>12개 그대로</b>(IC 0.0964). 남은 핵심은 <b>이안님의 팀 코드 재현 숫자</b>와 <b>2022년 기사 수집 계획</b>이다.</div>
+
+<h2>1. 팀원별 진행 상황</h2>
+<table>
+<tr><th style="width:10%">누구</th><th style="width:45%">끝남</th><th>남음</th></tr>
+<tr><td>아영</td><td>✅ DART 재무제표 수집·업로드 (6,825행, 2015–2021)<br>✅ 이력표 1128 버전<br>✅ 뉴스 README 초안</td><td>재현율 측정, 이안 재현 숫자 대조</td></tr>
+<tr><td>예원</td><td>✅ pykrx 시험 → 200번쯤 요청 후 이용 정지<br>✅ OpenDART로 업종 수집·업로드 (1,086종목)<br>✅ pykrx 업종 수집 스크립트 공유</td><td>01·02 PR, 이론 근거표 수정, (보류) 거래량·외국인 보유량</td></tr>
+<tr><td>이안</td><td>(톡방에 공유된 것 없음)</td><td><b>팀 코드 재현 숫자, 빅카인즈 검색 조건, 2022년 기사 수집 계획, 01·02 합칠 시점</b> → 아영님 질문에 답 필요</td></tr>
+<tr><td>영섭</td><td>✅ tp_up 코드 정리 (기존 파일과 똑같이 나오는 것 확인)<br>✅ 외부 데이터 판정 (업종 4개, DART 4개)</td><td>아영님께 코드 안내 답장, 월요일 브리핑 자료</td></tr>
+</table>
+
+<h2>2. 외부 데이터 판정 결과 (기준은 결과 보기 전 커밋, 11/29 16:44)</h2>
+<table>
+<tr><th style="width:18%">피처</th><th style="width:20%">회귀 (통제 후)</th><th style="width:24%">XGBoost IC (12개 대비)</th><th>판정</th></tr>
+<tr><td>업종 모멘텀</td><td>t 3.2 ✓, 최근 효과 거의 0</td><td>−0.0013 (5/11년) ✗</td><td class="fail">설명 변수 (모델 추가 안 함)</td></tr>
+<tr><td>업종 대비 모멘텀</td><td>t −4.3 (반대 방향)</td><td>−0.0009 ✗</td><td class="fail">제외</td></tr>
+<tr><td>업종 대비 변동성</td><td>t −1.3</td><td>−0.0011 ✗</td><td class="fail">제외</td></tr>
+<tr><td>업종 대비 B/M</td><td>t 2.9 ✓</td><td>+0.0004 (7/11년) ✓</td><td class="fail">다른 모델 2/4만 상승 → 설명 변수</td></tr>
+<tr><td>수익성 (GP/A)</td><td>t 0.5</td><td>−0.0035 (2/5년) ✗</td><td class="fail">제외</td></tr>
+<tr><td>ROE</td><td>t 0.3</td><td>−0.0027 (1/5년) ✗</td><td class="fail">제외</td></tr>
+<tr><td>발생액</td><td>t −2.4 ✓</td><td>−0.0034 (1/5년) ✗</td><td class="fail">설명 변수</td></tr>
+<tr><td>자산 성장률</td><td>t −0.7</td><td>−0.0075 (0/5년) ✗</td><td class="fail">제외</td></tr>
+</table>
+<p><b>해석</b>: 업종 모멘텀·업종 대비 B/M·발생액은 수익률을 <b>설명</b>하지만(회귀 t 2 이상), 이미 들어간 12개 변수 위에 <b>예측력을 더하지는 못한다</b>. DART는 2016년 4월 이후만 값이 있고 종목의 약 30%가 비어 있어 평가 기간(5년)이 짧다. → 보고서에 "추가 검토했지만 채택하지 않음"과 이유로 남긴다.</p>
+<p class="note">한계: 업종은 OpenDART 조회 시점(현재) 업종이라, 과거에 업종이 바뀐 종목은 미래 정보가 섞일 수 있다. 업종 피처가 채택되지 않았으므로 pykrx로 과거 업종을 다시 받을 필요는 없다.</p>
+
+<h2>3. 문제와 대응</h2>
+<table>
+<tr><th style="width:30%">문제</th><th>대응</th></tr>
+<tr><td>이안님 진행 상황을 모름 (재현이 마지막 핵심)</td><td>오늘 저녁까지 숫자 3개(정형 9 / +목표가 / +12개)와 2022 기사 계획을 톡방에 요청. 안 되면 월요일에는 "진행 중"으로 보고하고 기준값과 판단 기준만 설명</td></tr>
+<tr><td>pykrx 이용 정지 (요청이 많으면 막힘)</td><td>업종 피처가 채택되지 않아 과거 업종은 불필요. 거래량·외국인 보유량(2·3순위)은 월요일에 할지 결정. 한다면 날짜별 한 번 호출(전 종목이 한 번에 나옴) + 요청 사이 2~3초 쉬기</td></tr>
+<tr><td>tp_up 최종 파일을 만든 코드가 저장소에 없었음</td><td>스크립트로 새로 만들고 기존 파일과 완전히 같게 나오는 것 확인 (아래 4장)</td></tr>
+</table>
+
+<h2>4. 아영님께 보낼 tp_up 코드 안내</h2>
+<table>
+<tr><th style="width:12%">단계</th><th>코드 (깃: 연습장/news/)</th><th style="width:34%">입력 → 결과</th></tr>
+<tr><td>1</td><td><code>영섭_테마스크리닝.py</code> + <code>theme_rules.py</code><br>실행: <code>python 영섭_테마스크리닝.py articles_clean.csv</code></td><td>정리된 기사 → <code>theme_monthly.csv</code> (회사×월 테마별 기사 수, 원문 없음)</td></tr>
+<tr><td>2</td><td><code>영섭_목표가변수만들기.py</code><br>실행: <code>python 영섭_목표가변수만들기.py theme_monthly.csv final_structured_data_raw.csv</code></td><td>→ <code>목표가상향_변수_합치기용.csv</code> (49,985행, tp_up=1 6,460행)</td></tr>
+</table>
+<p class="note">규칙: 제목 키워드(목표가↑, 목표가 상향, 목표주가 상향, 목표주가↑, 투자의견 상향, 매수로 상향) / 그달 마지막 평일 전 기사 = 그달 / 대상 = 전년 12월 말 시총 상위 200</p>
+
+<h2>5. 월요일 브리핑 구성 (제안)</h2>
+<table>
+<tr><th style="width:6%">#</th><th style="width:28%">장</th><th>말할 것</th></tr>
+<tr><td>1</td><td>11/25 피드백 → 한 일</td><td>하향 기사 확인(효과 없음 → 상향만), 기사 수(월 약 51건), 모델 비교, 실행 안내 README</td></tr>
+<tr><td>2</td><td>모델 결정</td><td>비선형 5개 비교 → IC 비슷, 선형보다 확실히 좋음 → 가설 변수 기여·재현성으로 XGBoost</td></tr>
+<tr><td>3</td><td>피처 추가 판정</td><td>정형 14개 → 2개 채택(고유변동성, 6개월 모멘텀) / 외부 8개(업종·재무) → 채택 0, 설명 변수 3개</td></tr>
+<tr><td>4</td><td>최종 모델</td><td>12개 변수, IC 0.0905 → 0.0964 (11년 중 9년 상승). 고른 기간과 평가 기간이 같아 2022년 이후로 최종 확인</td></tr>
+<tr><td>5</td><td>재현과 다음 단계</td><td>팀 코드 재현(이안), 2022년 기사 수집, 남은 일정</td></tr>
+</table>
+</body></html>
