@@ -1,10 +1,13 @@
-"""[03] 정리된 기사 → 목표가 상향 종목·월 표   담당: B-2(하이안)
+"""[03] 기사 정리 함수(B-1 정아영) + 목표가 상향 종목·월 표(B-2 하이안)
 
-입력  data/processed/articles_clean.csv   정리·종목 매칭이 끝난 기사 (아영 정리 코드 출력, 원문 포함 → 비공개)
-                                           2022–2025분이 생기면 config.yaml의 articles 목록에 추가한다
+① 정리 함수 load_news · load_name_dict · dedupe_news · clean_news · assign_month
+   src/run_clean3.py가 불러 쓴다: 빅카인즈 엑셀(경제지 5곳) → 분석제외·중복 제거 → 제목 종목 매칭 → 월 배정
+   → data/processed/articles_clean.csv
+② 목표가 상향 표: 이 파일을 돌리면(run_all.py --all) 만든다
+입력  data/processed/articles_clean.csv   ① 출력 (원문 포함 → 비공개). 2022–2025분이 생기면 config.yaml의 articles 목록에 추가한다
       data/raw/Structured/*__raw_month_end_market_cap.csv   배포 시총 (수집 대상을 정할 때만 쓴다)
       tables/last_trading_days.csv        월별 마지막 거래일 (src/make_trading_days.py로 한 번 만든다)
-출력  tables/tp_monthly.csv               종목·월 표 (원문 없음 → 저장소에 올린다). 예원님 합치기 코드가 정형 데이터에 붙인다
+출력  tables/tp_monthly.csv               종목·월 표 (원문 없음 → 저장소에 올린다). 합치기 코드(지금은 임시 03b_merge.py)가 정형에 붙인다
 
 흐름: 기사 적재 → 월 배정 → 목표가 상향 라벨(label_tp, 키워드 규칙) → 수집 대상(전년 12월 말 시총 상위 200) × 그해 12개월 표에 집계
 기사 원문이 없는 환경(팀원 Docker·채점)에서는 표를 새로 만들지 않고 저장소의 tables/tp_monthly.csv를 쓴다.
@@ -19,7 +22,8 @@ import yaml
 
 cfg = yaml.safe_load(open("config.yaml", encoding="utf-8"))
 DATA = cfg["data_dir"]
-OUT = f"{cfg['tables_dir']}/tp_monthly.csv"
+TABLES = cfg.get("tables_dir", "tables")  # run_clean3가 src/에 만드는 짧은 config에는 없다
+OUT = f"{TABLES}/tp_monthly.csv"
 MCAP = f"{DATA}/raw/Structured/*__raw_month_end_market_cap.csv"  # warmup·train·test 배포 시총
 TOP_N = 200  # 수집 대상: 전년 12월 말 시총 상위 200 (11/22 결정, 그해가 시작되기 전에 알 수 있는 정보)
 # 목표가 상향 키워드 v0: 연습장 news/theme_rules.py의 '목표가_상향'과 같다 (v1에서도 이 테마는 그대로, 제외 패턴 없음)
@@ -42,19 +46,6 @@ def load_articles(paths: list[str]) -> pd.DataFrame:
     a["code"] = a["code"].str.replace(r"\.0$", "", regex=True).str.zfill(6)  # 종목코드는 문자열 6자리
     a["date"] = pd.to_datetime(a["date"].str[:10].str.replace("-", ""), format="%Y%m%d", errors="coerce")
     return a.dropna(subset=["date"])
-
-PROC = f"{cfg['data_dir']}/processed"
-
-"""[H8] 뉴스 감성 (+, 대립 −): 뉴스 수집·정제 부분
-
-담당: 정아영(B1). 점수 산출(score_sentiment, news_sentiment)은 하이안(B2)이 이어서 작성한다.
-
-이론: 기업 관련 기사에 담긴 정보는 이후 실적을 예측하지만 주가가 즉시 다 반영하지 못한다
-      (Tetlock, Saar-Tsechansky & Macskassy, 2008). 대립 가설은 비관적 논조 뒤 되돌림(Tetlock, 2007).
-자료: D5 빅카인즈 경제지 5곳(머니투데이, 매일경제, 파이낸셜뉴스, 서울경제, 한국경제), 연 단위 엑셀.
-이용 조건: 기사 원문은 이용약관상 재배포 제한 → 저장소와 제출물에 올리지 않는다(data/raw는 .gitignore).
-           수업·학술 목적으로만 쓰고 모형은 추가 학습하지 않는다(두 담당 교수님 회신, 2026-10-18).
-"""
 
 
 def load_news(raw_dir, codes):
@@ -135,18 +126,99 @@ def dedupe_news(df):
     return d
 
 
-def assign_month(dates: pd.Series, last_days: pd.Series) -> pd.Series:
-    """기사 날짜 → 귀속 월 "YYYY-MM"
+def clean_news(df, name_dict, already_deduped=False):
+    """[H8] 분석제외·중복 제거와 제목 기준 종목 매칭 (+, 대립 −)
 
+    입력: df — load_news 출력.
+          name_dict — {종목코드: [(회사명, first_month, last_month), ...]}  (load_name_dict 출력).
+                      예전 형식 {종목코드: [회사명, ...]} 도 받는다(기간 제한 없음).
+    출력: DataFrame(code, date, title, body)
+    규칙: ① 분석제외 표시('중복', '예외')가 있는 기사 제거
+          ② (제목, 언론사, 일자)가 같은 기사 제거
+          ③ 제목에 회사명이 있는 기사만 남김
+             - 회사명 앞뒤에 영문·숫자가 바로 붙으면 다른 단어로 본다(SK → SKC 제외)
+             - 더 긴 다른 회사명 안에 들어 있는 이름은 그 긴 이름을 지운 뒤 찾는다(SK → SK가스 제외)
+             - 기사 날짜의 달이 회사명의 first_month~last_month 안일 때만 그 종목에 붙인다
+             - 같은 이름이 같은 달에 두 종목 이상에 해당하면 모호 기사로 보고 뺀다
+          ④ 기관 열에만 회사명이 있는 기사는 보류(사용하지 않음)
+    기사 수는 신뢰도 점검용으로만 기록하고 예측 변수로 쓰지 않는다.
+    """
+    import re
+
+    d = (df.copy() if already_deduped else dedupe_news(df)).reset_index(drop=True)
+    d["_ym"] = d["date"].dt.strftime("%Y-%m")
+
+    # 이름 → [(종목코드, first, last)] 로 뒤집는다 (같은 이름이 여러 종목에 쓰인 경우 대비)
+    by_name = {}
+    for code, items in name_dict.items():
+        for it in items:
+            if isinstance(it, str):
+                it = (it, None, None)
+            n, first, last = it
+            if not isinstance(n, str):
+                continue
+            n = n.strip().replace("車", "차")
+            if len(n) < 2:
+                continue
+            by_name.setdefault(n, []).append((code, first, last))
+    all_names = sorted(by_name, key=len, reverse=True)
+
+    # ③ 제목에 회사명이 있는 기사만 남김 (경계 + 긴 이름 우선 + 기간)
+    edge_l, edge_r = r"(?<![0-9A-Za-z])", r"(?![0-9A-Za-z])"
+    out, n_ambiguous = [], 0
+    for n, recs in by_name.items():
+        # n 을 포함하는 더 긴 다른 회사명 (SK → SKC, SK가스 ...)
+        longer = [m for m in all_names if len(m) > len(n) and n in m]
+        cand = d[d["title"].str.contains(n, regex=False)]
+        if cand.empty:
+            continue
+        titles = cand["title"]
+        if longer:
+            mask_pat = "|".join(re.escape(m) for m in longer)  # 긴 이름부터 지운다
+            titles = titles.str.replace(mask_pat, " ", regex=True)
+        pat = edge_l + re.escape(n) + edge_r
+        hit = cand[titles.str.contains(pat, regex=True)]
+        if hit.empty:
+            continue
+        # 기사 날짜가 해당 종목의 기간 안인지 확인
+        ok = pd.DataFrame(index=hit.index)
+        for i, (code, first, last) in enumerate(recs):
+            m = pd.Series(True, index=hit.index)
+            if isinstance(first, str) and first:
+                m &= hit["_ym"] >= first
+            if isinstance(last, str) and last:
+                m &= hit["_ym"] <= last
+            ok[i] = m
+        cnt = ok.sum(axis=1)
+        n_ambiguous += int((cnt > 1).sum())          # 같은 이름이 두 종목에 겹침 → 뺀다
+        use = ok[cnt == 1]
+        for i, (code, first, last) in enumerate(recs):
+            rows = use.index[use[i]]
+            if len(rows):
+                out.append(hit.loc[rows].assign(code=code))
+    print(f"[clean_news] 같은 이름이 두 종목에 겹쳐 뺀 기사: {n_ambiguous}건")
+    cols = ["code", "date", "title", "body"]
+    if not out:
+        return pd.DataFrame(columns=cols)
+    return pd.concat(out, ignore_index=True)[cols]
+
+
+def assign_month(df: pd.DataFrame, trading_days) -> pd.DataFrame:
+    """기사 → 귀속 월(month, "YYYY-MM") 열을 붙인 DataFrame. run_clean3와 build_tp_table이 같이 쓴다.
+
+    trading_days: 거래일 목록. 달마다 가장 늦은 날을 그 달 마지막 거래일로 본다
+                  (run_clean3는 평일 목록으로 근사, 03은 실제 거래일 tables/last_trading_days.csv로 다시 매긴다).
     t월 마지막 거래일 전날까지의 기사는 t월, 마지막 거래일 당일과 그 뒤 기사는 t+1월로 보낸다.
     기사에 시각이 없어 당일 기사가 장 마감 뒤일 수 있으므로 보수적으로 다음 달로 보낸다(미래 정보 차단).
     """
-    last = pd.to_datetime(pd.Series(list(last_days)))
-    per = dates.dt.to_period("M")
-    cut = per.map(last.groupby(last.dt.to_period("M")).max())  # 그 달 마지막 거래일
+    td = pd.to_datetime(pd.Series(list(trading_days)))
+    d = df.assign(date=pd.to_datetime(df["date"]))
+    per = d["date"].dt.to_period("M")
+    cut = per.map(td.groupby(td.dt.to_period("M")).max())  # 그 달 마지막 거래일
     if cut.isna().any():
-        raise ValueError(f"last_trading_days에 없는 달의 기사가 있다: {sorted(per[cut.isna()].astype(str).unique())}")
-    return per.where(dates < cut, per + 1).astype(str)
+        raise ValueError(f"거래일 목록에 없는 달의 기사가 있다: {sorted(per[cut.isna()].astype(str).unique())}")
+    d["month"] = per.where(d["date"] < cut, per + 1).astype(str)
+    return d
 
 
 def news_frame() -> pd.DataFrame:
@@ -168,7 +240,7 @@ def build_tp_table(articles: pd.DataFrame, frame: pd.DataFrame, last_days: pd.Se
     tp_up = 그달 목표가 상향 기사가 1건이라도 있으면 1 (본 변수). n_tp_up·n_news는 참고(점검)용.
     기사를 받은 마지막 날이 속한 달 뒤는 "수집 안 함"이므로 표에서 뺀다(빈 달을 기사 0건으로 읽지 않게).
     """
-    a = articles.assign(month=assign_month(articles["date"], last_days), tp=label_tp(articles["title"]))
+    a = assign_month(articles.assign(tp=label_tp(articles["title"])), last_days)
     cnt = a.groupby(["month", "code"]).agg(n_news=("tp", "size"), n_tp_up=("tp", "sum")).reset_index()
     end = str(articles["date"].max().to_period("M"))
     t = frame[frame["month"] <= end].merge(cnt, how="left", on=["month", "code"])
@@ -181,7 +253,7 @@ def build_tp_table(articles: pd.DataFrame, frame: pd.DataFrame, last_days: pd.Se
 
 if __name__ == "__main__":
     paths = [f"{DATA}/{p}" for p in cfg["articles"]]
-    days = f"{cfg['tables_dir']}/last_trading_days.csv"
+    days = f"{TABLES}/last_trading_days.csv"
     missing = [p for p in paths + [days] if not os.path.exists(p)]
     if missing:  # 팀원 Docker·채점 환경: 기사 원문이 없다
         print(f"[03] 없는 파일 {missing} → 표를 새로 만들지 않고 저장소의 {OUT}를 그대로 쓴다")
