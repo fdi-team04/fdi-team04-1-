@@ -1,0 +1,80 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>기말 실행 계획</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap">
+<style>
+body{font-family:'Gowun Dodum',sans-serif;font-size:10.3pt;line-height:1.72;color:#2B2B2B;margin:0;}
+.top{display:flex;justify-content:space-between;font-size:9pt;color:#7A7A7A;border-bottom:1px solid #BDBDBD;padding-bottom:1.5mm;margin-bottom:7mm;}
+h1{font-family:'Jua',sans-serif;font-weight:400;font-size:22pt;margin:0 0 1mm;color:#2E4A62;}
+.meta{font-size:9.5pt;color:#6B6B6B;margin-bottom:5mm;}
+h2{font-family:'Jua',sans-serif;font-weight:400;font-size:14.5pt;color:#2E4A62;margin:8mm 0 2mm;page-break-after:avoid;}
+h3{font-family:'Jua',sans-serif;font-weight:400;font-size:11pt;color:#555;margin:3.5mm 0 1mm;page-break-after:avoid;}
+.lead{border-top:1px solid #D5D5D5;border-bottom:1px solid #D5D5D5;padding:2.5mm 0;margin:3mm 0;}
+table{border-collapse:collapse;width:100%;margin:2mm 0;font-size:9.6pt;}
+tr{page-break-inside:avoid;}
+th,td{border-bottom:1px solid #DADADA;padding:1.6mm 2mm;text-align:left;vertical-align:top;}
+th{font-family:'Jua',sans-serif;font-weight:400;color:#444;border-bottom:1.5px solid #8A9BAA;background:#F4F6F8;}
+.q{font-family:'Jua',sans-serif;color:#9A5B22;}
+.fix{color:#2E6B3E;}
+.warn{background:#FBF3E8;border-radius:3mm;padding:2.5mm 4mm;margin:2mm 0;page-break-inside:avoid;}
+.guess{color:#8A8A8A;font-size:9pt;}
+ul,ol{margin:1mm 0;padding-left:6mm;} li{margin:0.8mm 0;}
+.em{font-family:'Jua',sans-serif;color:#2E4A62;}
+.chk{color:#2E6B3E;font-size:9.3pt;} .pb{page-break-before:always;}</style></head><body>
+<div class="top"><span>금융데이터인텔리전스 4팀</span><span>2026. 11. 29</span></div>
+<h1>기말 실행 계획 (평가 기준 반영)</h1>
+<div class="meta">작성: 위영섭 · 제출 12/13(일) 23:59 · 발표 12/16(수) 7분 + 질의응답 7분, 전원 참여</div>
+
+<div class="lead"><span class="em">한 줄 요약</span><br>
+분석은 끝났다(목표가 상향, 변수 12개, XGBoost). 남은 2주는 <b>① 고정 모형으로 2022–2025 예측(정량 10점) ② 2026년 상반기 데이터 확충과 예측(데이터·재현성 10점) ③ 보고서·발표(이론·발표 20점)</b>를 만드는 일이다. 가장 큰 위험은 <b>정보 누수(정량 0점)</b>와 <b>마감 지각(12시간마다 −1점)</b>이다.</div>
+
+<h2>1. 평가 기준 → 우리가 낼 것</h2>
+<table>
+<tr><th style="width:17%">항목 (배점)</th><th>만점 조건 (요약)</th><th style="width:32%">우리가 할 것</th><th style="width:11%">책임</th></tr>
+<tr><td>정량 (10)</td><td>2022–2025 48개월 평균 IC, 팀 간 상대 비교. 누수면 0점</td><td>2001–2021로 한 번 학습한 <b>고정 모형</b>으로 예측, 동결 커밋 후 한 번만 실행</td><td>이안, 영섭</td></tr>
+<tr><td>이론적 근거 (10)</td><td>이론이 가설·변수·해석에 연결, <b>중간평가 이후 변경 근거</b> 명확</td><td>보고서에 변경 이력표(ESG → 테마 → 목표가, 변수 추가·제외 이유)와 변수별 이론 근거</td><td>영섭, 예원</td></tr>
+<tr><td>데이터 (5)</td><td>출처·수집일·이용 가능 시점·결합·결측·처리 이력 추적, <b>2026 상반기 확충 자료가 실제 입력</b></td><td>data_manifest.csv, 이력표, 2026년 1–5월 정형·뉴스 수집</td><td>아영, 예원, 이안</td></tr>
+<tr><td>재현성 (5)</td><td>환경·난수·실행 순서·코드로 자체 테스트와 2026 예측 재생성, 고정 모형·미래정보 차단 확인</td><td>Docker, seed 42, 실행 진입점 한 줄, README, 누수 점검표</td><td>이안, 아영</td></tr>
+<tr><td>발표 (10)</td><td>7분 안에 결과·근거·한계, 전원 참여, 증거로 답변, 부록</td><td>장별 발표자 배정, 예상 질문 답변집, 부록</td><td>영섭 (전원)</td></tr>
+<tr><td>개인 기여 (10)</td><td>맡은 작업과 통합 증거, 팀 전체 결과 설명</td><td>깃 커밋·문서가 증거. 각자 팀 전체 결과를 설명할 수 있게 준비</td><td>각자</td></tr>
+</table>
+
+<h2>2. 제출물 (12/13 23:59, 각자 LMS)</h2>
+<table>
+<tr><th style="width:30%">파일</th><th>들어갈 것</th></tr>
+<tr><td>① FDI_Final_Team04_Report.pdf</td><td>표지에 2022–2025 평균 월별 IC. 이론·가설 → 데이터 → 방법 → 결과(자체 테스트 포함) → 변경 이력 → 한계 → 결론</td></tr>
+<tr><td>② FDI_Final_Team04_Slides.pdf</td><td>7분 본문 + 부록</td></tr>
+<tr><td>③ 코드·데이터 ZIP</td><td>재현 코드, README.md, 환경 파일(Docker·requirements), 실행 진입점, predictions.csv, predictions_self_test.csv, 확충 데이터, data_manifest.csv, 빅카인즈 기사 목록과 재수집 절차(원문 대신)</td></tr>
+<tr><td>④ 개인 기여 확인서</td><td>각자 작성. 본인 업무, 팀원 기여 순서, 팀원별 업무·경과 표</td></tr>
+</table>
+
+<h2 class="pb">3. 타임라인</h2>
+<table>
+<tr><th style="width:15%">언제</th><th>할 일</th><th style="width:15%">누구</th></tr>
+<tr><td>~12/1 (화)</td><td>01–06 통합 PR 머지 / 2022–2025 뉴스 수집 / 테스트 배포 시총으로 2023–2026 수집 대상 목록</td><td>이안, 예원, 영섭</td></tr>
+<tr><td>~12/2 (수)</td><td><b>고정 모형 확정 + "모델 동결" 커밋</b> (변수 12개, 파라미터, seed, 학습 2001–2021) / 2022–2025 tp_up 생성 / 2022년 이후 기간표</td><td>이안, 영섭, 아영</td></tr>
+<tr><td>~12/4 (금)</td><td><b>predictions_self_test.csv 생성 (한 번만)</b> → 평균 IC를 보고서 표지에</td><td>이안</td></tr>
+<tr><td>~12/6 (일)</td><td>2026년 1–5월 정형(pykrx, KRX 로그인)·뉴스 수집 → 같은 고정 모형으로 predictions.csv</td><td>예원, 이안</td></tr>
+<tr><td>12/7 (월) ~ 12/9 (수)</td><td>보고서 초안(섹션별), 발표자료, data_manifest.csv, README 확정 / <b>다른 팀원이 README만 보고 처음부터 실행</b></td><td>전원</td></tr>
+<tr><td>12/10 (목) ~ 12/12 (토)</td><td>보고서 숫자와 코드 결과 대조, 최종 수정, ZIP 묶기</td><td>전원 (대조: 아영)</td></tr>
+<tr><td><b>12/13 (일)</b></td><td><b>낮까지 최종본 확정 → 23:59 전 각자 4개 파일 제출</b></td><td>전원</td></tr>
+<tr><td>12/14 (월) ~ 12/15 (화)</td><td>발표 리허설 2회 (7분, 질의응답 연습)</td><td>전원</td></tr>
+<tr><td><b>12/16 (수)</b></td><td><b>발표</b> (S10110)</td><td>전원</td></tr>
+</table>
+
+<h2>4. 사람별 할 일</h2>
+<table>
+<tr><th style="width:10%">누구</th><th>할 일</th><th style="width:24%">보고서·발표 담당</th></tr>
+<tr><td>영섭</td><td>① 고정 모형 확정 기준 정리, 동결 커밋 확인 ② 2023–2026 수집 대상 목록 ③ 보고서 총괄·이론·결과·변경 이력·한계 ④ 발표 덱, 발표자 배정, 예상 질문집</td><td>이론·결과 섹션, 발표 도입·결론</td></tr>
+<tr><td>이안</td><td>① 01–06 통합, 실행 진입점, Docker ② 고정 모형 학습·동결 ③ 2022–2026 뉴스 수집과 tp_up ④ 예측 파일 2개</td><td>모델·코드 섹션, 발표 모델·재현 장</td></tr>
+<tr><td>예원</td><td>① 01·02 머지 ② 2026년 1–5월 정형 데이터(pykrx) ③ 이론 근거표(변수별) ④ 데이터 사전</td><td>정형 데이터 섹션, 발표 데이터 장</td></tr>
+<tr><td>아영</td><td>① README 확정 ② data_manifest.csv(이력표 기반) ③ 2022년 이후 기간표, 기사 정리 ④ 빅카인즈 재수집 절차 ⑤ 최종 숫자 대조</td><td>뉴스 데이터·누수 점검 섹션, 발표 데이터 처리 장</td></tr>
+</table>
+
+<h2>5. 누수 방지 규칙 (정량 0점 방지)</h2>
+<ul>
+<li>모델·변수·파라미터는 <b>2021년까지 데이터로만</b> 정하고, 동결 커밋 후 테스트 실행</li>
+<li>2022년 이후 결과를 보고 <b>변수·파라미터·키워드를 바꾸지 않는다</b> (재현율 문제도 한계로만 기록)</li>
+<li>각 목표 월은 <b>직전 월말까지</b> 정보만: 뉴스는 월말 기사 규칙, 수집 대상은 전년 12월 말 시총, 재무·업종은 사용 안 함</li>
+<li>평균·순위 같은 통계는 그달 단면 안에서만 계산 (테스트 기간 전체 통계 금지)</li>
+<li>테스트 기간 재학습 없음 (고정 모형)</li>
+</ul>
+</body></html>
