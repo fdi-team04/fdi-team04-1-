@@ -279,11 +279,7 @@ def aggregate_monthly(scored: pd.DataFrame) -> pd.DataFrame:
           topic_tone = 그 달 화제형 기사 s의 평균, n_topic = 화제형 기사 수(점검용, 모델에 넣지 않음).
           기사가 없는 (month, code)는 행이 없으므로 결합 후 결측이 된다.
     """
-    # classify_type() 구현 전 임시: news_type 열이 없으면 전체 기사를 화제형으로 간주
-    if "news_type" in scored.columns:
-        topic = scored[scored["news_type"] == "화제형"]
-    else:
-        topic = scored
+    topic = scored[scored["news_type"] == "화제형"]
     return (topic.groupby(["month", "code"], as_index=False)  # 같은 달, 종목 기사끼리 묶음
                  .agg(topic_tone=("s", "mean"), n_topic=("s", "size")))
 
