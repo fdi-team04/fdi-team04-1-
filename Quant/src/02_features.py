@@ -11,14 +11,6 @@ import os
 ROOT_DIR = Path(__file__).resolve().parents[2]
 load_dotenv(ROOT_DIR / ".env")
 
-krx_id = os.getenv("KRX_ID")
-krx_pw = os.getenv("KRX_PW")
-
-if not krx_id or not krx_pw:
-    raise ValueError(
-        "KRX_ID 또는 KRX_PW 환경 변수가 설정되지 않았습니다."
-    )
-
 import pandas as pd
 import numpy as np
 import time
@@ -29,6 +21,14 @@ import io
 import zipfile
 import requests
 import xml.etree.ElementTree as ET
+
+
+def _require_krx_credentials() -> None:
+    if not os.getenv("KRX_ID") or not os.getenv("KRX_PW"):
+        raise ValueError(
+            "KRX_ID 또는 KRX_PW 환경 변수가 설정되지 않았습니다."
+        )
+
 
 CONFIG_PATH = Path(__file__).resolve().parent.parent / "config.yaml"
 with CONFIG_PATH.open(encoding="utf-8") as config_file:
@@ -102,6 +102,7 @@ def collect_pbr_bps(df, start_year=2000, end_year=2021):
     failed_months = []
 
     # 3. 월별 PBR, BPS 수집
+    _require_krx_credentials()
     from pykrx import stock
     for month in tqdm(months, desc="PBR/BPS 수집"):
 
@@ -290,6 +291,8 @@ def collect_monthly_investor_data(
 
     monthly_results = []
     failed_results = []
+
+    _require_krx_credentials()
 
     try:
         from pykrx import stock
