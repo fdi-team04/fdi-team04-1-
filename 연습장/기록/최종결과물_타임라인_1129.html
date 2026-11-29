@@ -1,0 +1,89 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>최종 결과물과 타임라인</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap">
+<style>
+body{font-family:'Gowun Dodum',sans-serif;font-size:10.3pt;line-height:1.72;color:#2B2B2B;margin:0;}
+.top{display:flex;justify-content:space-between;font-size:9pt;color:#7A7A7A;border-bottom:1px solid #BDBDBD;padding-bottom:1.5mm;margin-bottom:7mm;}
+h1{font-family:'Jua',sans-serif;font-weight:400;font-size:22pt;margin:0 0 1mm;color:#2E4A62;}
+.meta{font-size:9.5pt;color:#6B6B6B;margin-bottom:5mm;}
+h2{font-family:'Jua',sans-serif;font-weight:400;font-size:14.5pt;color:#2E4A62;margin:8mm 0 2mm;page-break-after:avoid;}
+h3{font-family:'Jua',sans-serif;font-weight:400;font-size:11pt;color:#555;margin:3.5mm 0 1mm;page-break-after:avoid;}
+.lead{border-top:1px solid #D5D5D5;border-bottom:1px solid #D5D5D5;padding:2.5mm 0;margin:3mm 0;}
+table{border-collapse:collapse;width:100%;margin:2mm 0;font-size:9.6pt;}
+tr{page-break-inside:avoid;}
+th,td{border-bottom:1px solid #DADADA;padding:1.6mm 2mm;text-align:left;vertical-align:top;}
+th{font-family:'Jua',sans-serif;font-weight:400;color:#444;border-bottom:1.5px solid #8A9BAA;background:#F4F6F8;}
+.q{font-family:'Jua',sans-serif;color:#9A5B22;}
+.fix{color:#2E6B3E;}
+.warn{background:#FBF3E8;border-radius:3mm;padding:2.5mm 4mm;margin:2mm 0;page-break-inside:avoid;}
+.guess{color:#8A8A8A;font-size:9pt;}
+ul,ol{margin:1mm 0;padding-left:6mm;} li{margin:0.8mm 0;}
+.em{font-family:'Jua',sans-serif;color:#2E4A62;}
+.chk{color:#2E6B3E;font-size:9.3pt;} .pb{page-break-before:always;}</style></head><body>
+<div class="top"><span>금융데이터인텔리전스 4팀</span><span>2026. 11. 29</span></div>
+<h1>최종 결과물과 팀 타임라인</h1>
+<div class="meta">작성: 위영섭 · 최종 제출일·배점은 강의계획서로 확인 후 날짜만 조정 · 아영님 역할 정리 파일과 맞춰 볼 것</div>
+
+<div class="lead"><span class="em">한 줄 요약</span><br>
+최종으로 낼 것은 <b>① 보고서 ② 재현 가능한 코드(README·Docker) ③ 2022년 이후 예측 파일(prediction.csv) ④ 최종 발표</b> 네 가지다. 분석 내용은 거의 확정됐고(XGBoost, 변수 12개), 남은 길목은 <b>팀 코드 재현 → 2022년 이후 데이터(정형·뉴스) 준비 → 예측 파일</b> 순서다. 교수님이 본 평가 기준은 <b>이론적 근거</b>와 <b>재현성</b>이다.</div>
+
+<h2>1. 최종 결과물</h2>
+<table>
+<tr><th style="width:20%">결과물</th><th>들어갈 내용</th><th style="width:15%">책임</th><th style="width:16%">지금 상태</th></tr>
+<tr><td><b>① 최종 보고서</b></td><td>연구 질문 → 이론·가설(H1~H4, 선행연구) → 데이터(정형 v2, 뉴스 정리 과정) → 방법(판정 기준, 미래 정보 차단, XGBoost 확장 학습) → 결과(정형 9개, 목표가 상향, 피처 추가, 모델 비교) → 한계(재현율, 상위 200, 선택 편향, 업종 시점) → 결론</td><td>영섭(총괄·이론·결과), 아영(데이터·뉴스), 예원(정형·근거표), 이안(코드·모델)</td><td>재료는 다 있음, 본문 미작성</td></tr>
+<tr><td><b>② 코드</b></td><td>데이터 생성 코드(뉴스 정리, tp_up, 정형 v2) + 모델 코드 01~06(만들어진 데이터 → 결과) + README(실행 명령, 2025년 확장 방법, 한계) + Docker</td><td>이안(통합), 아영(README), 예원(01·02)</td><td>01~06 통합·재현 진행 중, README 초안</td></tr>
+<tr><td><b>③ 예측 파일</b></td><td>prediction.csv: 2022년 이후 매월 종목별 예측 순위. 2021년으로 먼저 리허설</td><td>이안</td><td><b>미착수, 2022년 이후 데이터 필요</b></td></tr>
+<tr><td><b>④ 최종 발표</b></td><td>질문 → 시도한 가설 전체 → 판정 기준 → 목표가 상향 → 최종 모델 → 재현 → 한계</td><td>영섭</td><td>11/25까지 덱 있음</td></tr>
+<tr><td>⑤ 기록</td><td>뉴스 정리 이력표, 판정 기준(git 날짜), 시도한 가설 집계표, 결정 기록</td><td>아영(이력표), 영섭(집계표)</td><td>이력표 1128</td></tr>
+</table>
+
+<h2>2. 확정된 분석 내용 (보고서에 그대로)</h2>
+<table>
+<tr><th style="width:22%">항목</th><th>내용</th></tr>
+<tr><td>모델</td><td>XGBoost, 확장 학습, seed 42 (비선형 5개 비교 → IC 비슷, 가설 변수 기여·재현성으로 선택)</td></tr>
+<tr><td>변수 12개</td><td>정형 9개(베타, 규모, B/M, 단기 반전, 모멘텀, 변동성(총변동성), 주식 발행, 개인·외국인 순매수) + 목표가 상향 + 고유변동성 + 6개월 모멘텀</td></tr>
+<tr><td>핵심 결과</td><td>목표가 상향 통제 후 +0.51%p (t 2.5) / IC 0.0905 → 0.0916 → 0.0964 (12개, 11년 중 9년 상승)</td></tr>
+<tr><td>채택하지 않은 것</td><td>감성·ESG·논란형·테마 10여 개, 하향 기사, 정형 피처 12개, 업종·재무 피처 8개 (모두 같은 판정 기준)</td></tr>
+</table>
+
+<h2 class="pb">3. 타임라인 (최종 제출일 확인 후 날짜 조정)</h2>
+<h3>이번 주: 11/30(월) ~ 12/6(일) — 재현 끝내고 2022년 데이터 준비</h3>
+<table>
+<tr><th style="width:10%">누구</th><th>할 일</th><th style="width:26%">끝났는지 확인</th></tr>
+<tr><td>이안</td><td>① 팀 코드 01~06에 12개 변수 반영, v2로 재현 (11/30 브리핑 전 숫자 공유)<br>② 2022년 이후 기사 수집 계획 확정·시작 (빅카인즈 검색 조건 = 2001–2021과 동일)<br>③ 2021년 리허설용 prediction.csv 뼈대</td><td class="chk">☐ IC 3개 공유, 결론 유지<br>☐ 2022 기사 수집 시작<br>☐ 2021 리허설 파일</td></tr>
+<tr><td>예원</td><td>① 01·02 PR (12개 변수 계산 포함: 고유변동성, 6개월 모멘텀)<br>② <b>2022년 이후 정형 데이터 확보 여부 확인</b> (교수님 데이터 범위, pykrx로 이어 붙일지)<br>③ 이론 근거표 마무리, 데이터 사전</td><td class="chk">☐ PR 머지<br>☐ 2022+ 정형 데이터 경로 확정<br>☐ 근거표·사전</td></tr>
+<tr><td>아영</td><td>① README 완성 (처음 보는 사람이 명령 한 줄로 실행, 2025년 확장 방법, 한계)<br>② 재현율 측정 (키워드에 안 걸린 기사 표본, 예원과 2인 판정)<br>③ 이안 재현 숫자와 기준값 대조</td><td class="chk">☐ README로 다른 팀원이 실행 성공<br>☐ 재현율 숫자<br>☐ 대조표</td></tr>
+<tr><td>영섭</td><td>① 11/30 브리핑 (피드백 반영, 모델 결정, 피처 판정, 최종 모델)<br>② 보고서 목차와 이론·가설 섹션 초안<br>③ 시도한 가설 전체 집계표</td><td class="chk">☐ 브리핑<br>☐ 이론 섹션 초안<br>☐ 집계표</td></tr>
+</table>
+
+<h3>다음 주: 12/7(월) ~ 12/13(일) — 2022년 예측과 보고서 초안</h3>
+<table>
+<tr><th style="width:10%">누구</th><th>할 일</th></tr>
+<tr><td>이안</td><td>2022년 tp_up 생성(영섭_테마스크리닝.py → 영섭_목표가변수만들기.py, 같은 규칙) → 12개 변수로 2022년 이후 prediction.csv → 테스트 IC 계산 (새 변수 2개의 최종 확인)</td></tr>
+<tr><td>예원</td><td>2022년 이후 정형 변수 계산(02와 같은 코드), 보고서 데이터·정형 섹션</td></tr>
+<tr><td>아영</td><td>2022년 기사 정리(run_clean3, 같은 기간표·제거 규칙), 이력표 갱신, 보고서 뉴스 데이터 섹션</td></tr>
+<tr><td>영섭</td><td>보고서 결과·한계·결론 섹션, 전체 편집, 최종 발표 덱 초안</td></tr>
+</table>
+
+<h3>마지막 주: 12/14(월) ~ 제출일 — 마무리</h3>
+<table>
+<tr><th style="width:10%">누구</th><th>할 일</th></tr>
+<tr><td>전원</td><td>① 다른 팀원이 README만 보고 처음부터 실행해 보기(재현 리허설) ② 보고서 숫자와 코드 결과 대조(아영) ③ 발표 리허설 ④ 제출</td></tr>
+</table>
+
+<h2>4. 길목 (이게 늦으면 뒤가 다 밀림)</h2>
+<table>
+<tr><th style="width:6%">#</th><th style="width:34%">길목</th><th>왜 중요한가</th><th style="width:14%">담당</th></tr>
+<tr><td>1</td><td>팀 코드 재현 숫자</td><td>보고서·발표의 모든 숫자가 팀 코드 기준이어야 함</td><td>이안</td></tr>
+<tr><td>2</td><td><b>2022년 이후 정형 데이터</b></td><td>예원 데이터는 2021년 11월까지. 설정상 테스트는 2022–2025. 없으면 예측 파일을 못 만듦 → <b>가장 먼저 확인</b></td><td>예원</td></tr>
+<tr><td>3</td><td>2022년 이후 기사</td><td>없으면 목표가 상향은 테스트 기간에 전부 0 → 가설 변수가 예측에 기여 못 함</td><td>이안·아영</td></tr>
+<tr><td>4</td><td>최종 제출일·평가 항목</td><td>타임라인 전체의 기준</td><td>영섭 (강의계획서 확인)</td></tr>
+</table>
+
+<h2>5. 모두 지킬 것</h2>
+<ul>
+<li>2022년 이후 결과는 <b>모델과 변수를 확정한 뒤 한 번만</b> 본다 (보고 나서 고치면 반칙)</li>
+<li>새 결정은 기준을 먼저 git에, 결과는 나중에</li>
+<li>기사 원문·제목, API 키, 로그인 정보는 깃·톡방 금지</li>
+<li>받은 데이터·날짜·바꾼 설정은 이력표와 git에</li>
+</ul>
+</body></html>
