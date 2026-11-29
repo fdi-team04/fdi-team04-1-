@@ -817,6 +817,45 @@ def collect_industry_data(
     return industry_df
 
 
+def save_features() -> None:
+    """최종 정형 데이터셋을 02 단계의 출력 파일로 저장한다."""
+
+    input_file = PROC / "final_structured_data_v2.csv"
+    output_file = PROC / "features.parquet"
+
+    if not input_file.is_file():
+        raise FileNotFoundError(
+            f"[02_features.py] 최종 정형 데이터가 존재하지 않습니다: {input_file}\n"
+            "데이터 처리를 완료해주세요."
+        )
+
+    # 최종 정형 데이터 불러오기
+    df = pd.read_csv(
+        input_file,
+        dtype={"Stock_Code": str}
+    )
+
+    # Parquet 형식으로 저장
+    df.to_parquet(output_file, index=False)
+
+    print(f"[02_features.py] 출력 데이터 저장 완료: {output_file}")
+    print(f"[02_features.py] 데이터 크기: {df.shape}")
+
+
+def check_output_exists() -> None:
+    """02 단계의 출력 데이터 존재 여부를 확인한다."""
+    output_file = PROC / "features.parquet"
+
+    if not output_file.is_file():
+        raise FileNotFoundError(
+            f"[02_features.py] Output 데이터가 존재하지 않습니다: {output_file}\n"
+            "데이터 처리를 완료해주세요."
+        )
+
+    print(f"[02_features.py] Output 데이터 확인 완료: {output_file}")
+    print("[02_features.py] 데이터 처리 과정 생략")
+
+
 # ============================================================
 # 2. Standardize and join external data
 # ============================================================
@@ -3308,6 +3347,18 @@ def feature_calculation_pipeline():
     calculate_shares_outstanding_growth(base_df, max_fill_months=3)
 
     base_df = pd.read_csv(
+        PROC / "final_structured_data_with_shares_growth.csv",
+        dtype={"Stock_Code": "string"}
+    )
+    
+    calculate_market_beta_24m(
+        input_df = base_df,
+        output_file=PROC / "final_structured_data_beta_corrected.csv",
+        window=24,
+        min_periods=12
+    )
+
+    base_df = pd.read_csv(
             PROC / "final_structured_data_beta_corrected.csv",
             dtype={"Stock_Code": "string"}
         )
@@ -3385,31 +3436,23 @@ def industry_collect_pipeline():
 
 def main():
 
-    # base_df = pd.read_csv(PROC / "joined_investor_riskfree_beta.csv")
-    # pbr_collect_pipeline(base_df)
-    # pbr_join_pipeline(base_df)
-
     # base_df = pd.read_csv(
-    #    PROC / "final_structured_data_with_shares_growth.csv",
-    #    dtype={"Stock_Code": "string"}
-    # )
-
-    # calculate_market_beta_24m(
-    #    input_df = base_df,
-    #    output_file=PROC / "final_structured_data_beta_corrected.csv",
-    #    window=24,
-    #    min_periods=12
+    #        PROC / "final_structured_data_with_mom6.csv",
+    #        dtype={"Stock_Code": "string"}
     #)
-
-    base_df = pd.read_csv(
-            PROC / "final_structured_data_with_mom6.csv",
-            dtype={"Stock_Code": "string"}
-        )
 
     # investor_collect_pipeline(base_df)
     # investor_join_pipeline(base_df)
 
     # data_cleaning_pipeline(base_df)
+
+    # base_df = pd.read_csv(
+    #            PROC / "final_structured_data_v2.csv",
+    #            dtype={"Stock_Code": "string"}
+    #        )
+
+    # save_features()
+    check_output_exists()
 
 
 if __name__ == "__main__":

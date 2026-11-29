@@ -59,6 +59,20 @@ def load_long_data_from_local() -> pd.DataFrame:
     return pd.read_parquet(long_file)
 
 
+def check_output_exists() -> None:
+    """01 단계의 출력 데이터 존재 여부를 확인한다."""
+    output_file = PROC / "panel.parquet"
+
+    if not output_file.is_file():
+        raise FileNotFoundError(
+            f"[01_load_clean.py] Output 데이터가 존재하지 않습니다: {output_file}\n"
+            "데이터 처리를 완료해주세요."
+        )
+
+    print(f"[01_load_clean.py] Output 데이터 확인 완료: {output_file}")
+    print("[01_load_clean.py] 데이터 처리 과정 생략")
+
+
 # ==================================================
 # 2. 데이터 구조 검증 및 통일
 # ==================================================
@@ -570,42 +584,7 @@ def show_monthly_return_trend(warmup_train_long: pd.DataFrame) -> None:
 
 
 # ==================================================
-# 5. 정제
-# ==================================================
-
-def handle_duplicate_records(
-    df: pd.DataFrame,
-    variable_name: str,
-) -> pd.DataFrame:
-    """중복 관측치를 처리한다."""
-    pass
-
-
-def handle_missing_values(
-    df: pd.DataFrame,
-    variable_name: str,
-) -> pd.DataFrame:
-    """결측치는 채우지 않고 NaN으로 둔다.
-
-    빈칸 = 그 달 미상장·거래 없음(배포 README). 이전 값으로 채우면 수익률·모멘텀이 왜곡된다.
-    대체(월별 중앙값)와 결측 표시 열은 03 rank_transform에서 한 번만 만든다.
-    """
-    pass
-
-
-def handle_outliers(
-    df: pd.DataFrame,
-    variable_name: str,
-) -> pd.DataFrame:
-    """원자료 값은 바꾸지 않는다(이상치 후보는 check_outliers로 기록만).
-
-    극단값 처리는 02에서 계산한 변수에 월별 단면 기준으로만 한다(기간을 합친 경계값은 test 누수).
-    """
-    pass
-
-
-# ==================================================
-# 6. 전체 파이프라인
+# 5. 전체 파이프라인
 # ==================================================
 
 def long_data_pipeline() -> pd.DataFrame:
@@ -655,10 +634,12 @@ def eda_pipeline(warmup_train_long: pd.DataFrame) -> None:
 
 def main():
 
-    warmup_train_long = long_data_pipeline()
+    # warmup_train_long = long_data_pipeline()
     # warmup_train_long = load_long_data_from_local()
 
-    eda_pipeline(warmup_train_long)
+    # eda_pipeline(warmup_train_long)
+
+    check_output_exists()
 
 
 if __name__ == "__main__":
