@@ -838,6 +838,14 @@ def save_features() -> None:
         dtype={"Stock_Code": str}
     )
 
+    # 03-06과 키 이름 통일 (month, code) 및 수급 변수명 통일 (retail_nb, foreign_nb)
+    df = df.rename(columns={
+        "Month": "month",
+        "Stock_Code": "code",
+        "retail_to_mcap": "retail_nb",
+        "foreign_to_mcap": "foreign_nb",
+    })
+
     # Parquet 형식으로 저장
     df.to_parquet(output_file, index=False)
 
