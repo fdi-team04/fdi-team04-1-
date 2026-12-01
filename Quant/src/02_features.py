@@ -1,12 +1,17 @@
-"""[02] 정형 변수 계산 (H1~H7)   담당: A
+"""[02] 정형 변수 계산 (정형 9개 + 고유변동성·6개월 모멘텀)   담당: A
 
-입력  data/processed/panel.parquet
-출력  data/processed/features.parquet  (month, code, 변수들, target = 다음 달 수익률)
+입력  data/processed/panel.parquet                (01 출력)
+      data/processed/investor_revised.csv, pbr.csv (KRX 수집: --collect), RiskFree_Rate_CD91.csv (ECOS 수동)
+출력  data/processed/final_structured_data_v2.csv (03b·04 입력, structured_v2_pipeline)
+실행  python src/02_features.py            v2가 없으면 만든다 (run_all.py --all도 같다)
+      python src/02_features.py --v2       있어도 다시 만든다
+      python src/02_features.py --collect  KRX 자료를 받는다 (Docker 밖, .env에 KRX_ID·KRX_PW)
 """
 
 from pathlib import Path
 from dotenv import load_dotenv
 import os
+import sys
 
 ROOT_DIR = Path(__file__).resolve().parents[2]
 load_dotenv(ROOT_DIR / ".env")
@@ -1087,7 +1092,8 @@ def calculate_market_beta_24m(
     input_df: pd.DataFrame,
     output_file=None,
     window=24,
-    min_periods=12
+    min_periods=12,
+    rf_lag=1
 ):
     """
     시가총액 가중 시장수익률을 계산하고
@@ -1097,7 +1103,7 @@ def calculate_market_beta_24m(
         - 개별 종목 수익률: t월
         - 시장수익률: t월
         - 시가총액 가중치: t-1월
-        - 무위험금리: t-1월
+        - 무위험금리: t-rf_lag월 (기본 1 = 전월. 03b·04가 쓰는 v2는 0 = 같은 달)
         - Rolling window: 기본 24
         - 최소 유효 관측치: 기본 12
 
@@ -1120,6 +1126,9 @@ def calculate_market_beta_24m(
 
     min_periods : int
         베타 계산에 필요한 최소 유효 관측치 수
+
+    rf_lag : int
+        무위험금리를 몇 달 전 값으로 쓸지 (1 = 전월, 0 = 같은 달)
 
     Returns
     -------
@@ -1311,7 +1320,7 @@ def calculate_market_beta_24m(
     )
 
     # ================================================
-    # 4. 정확히 전월(t-1)의 무위험금리 계산
+    # 4. t-rf_lag월의 무위험금리 계산 (기본 전월)
     # ================================================
 
     # 동일한 월에 서로 다른 금리가 존재하는지 확인
@@ -1342,17 +1351,17 @@ def calculate_market_beta_24m(
 
     rf_by_month = rf_by_month.reindex(all_months)
 
-    # 정확히 t-1월의 무위험금리 사용
-    rf_lagged = rf_by_month.shift(1)
+    # t-rf_lag월의 무위험금리 사용 (기본 t-1월)
+    rf_lagged = rf_by_month.shift(rf_lag)
 
-    # 전월 연율 퍼센트를 월간 소수 수익률로 변환
+    # 연율 퍼센트를 월간 소수 수익률로 변환
     # 예: 3.5% -> 약 0.00287
     rf_monthly = (
         (1 + rf_lagged / 100) ** (1 / 12) - 1
     )
 
     # ================================================
-    # 5. 시장수익률 및 전월 무위험수익률 연결
+    # 5. 시장수익률 및 무위험수익률 연결
     # ================================================
 
     df["_market_return"] = (
@@ -1369,13 +1378,13 @@ def calculate_market_beta_24m(
     # 6. 초과수익률 계산
     # ================================================
 
-    # 종목 초과수익률: R_i,t - R_f,t-1
+    # 종목 초과수익률: R_i,t - R_f,t-rf_lag
     df["_stock_excess"] = (
         df["adjusted_monthly_return"]
         - df["_rf_monthly"]
     )
 
-    # 시장 초과수익률: R_m,t - R_f,t-1
+    # 시장 초과수익률: R_m,t - R_f,t-rf_lag
     df["_market_excess"] = (
         df["_market_return"]
         - df["_rf_monthly"]
@@ -1619,16 +1628,18 @@ def calculate_momentum(
     )
 
     # 6. 모멘텀 관련 변수 테이블 생성
+    # stack(dropna=False)는 pandas 3(requirements 고정 버전)에서 오류라 인자 없이 쓴다.
+    # pandas 2에서는 NaN 칸이 빠지지만, 아래 왼쪽 합치기에서 다시 NaN이 되므로 결과는 같다.
     momentum_long = (
         momentum
-        .stack(dropna=False)
+        .stack()
         .rename("momentum_12_2")
         .reset_index()
     )
 
     count_long = (
         observation_count
-        .stack(dropna=False)
+        .stack()
         .rename("momentum_observation_count")
         .reset_index()
     )
@@ -1965,19 +1976,24 @@ def calculate_idiosyncratic_volatility_24m(
     input_df: pd.DataFrame,
     output_file=None,
     window=24,
-    min_periods=12
+    min_periods=18,
+    excess_return=False,
+    ddof=2
 ) -> pd.DataFrame:
     """
     종목별 24개월 롤링 시장모형을 이용한 고유 변동성 계산.
+
+    기본값은 11/26 결정 때 IC를 잰 계산식(연습장/yw_run/feat_build_yw.py의 idvol)과 같다.
+    결정된 숫자(12개 변수 IC 0.0964)를 재현하려면 기본값을 바꾸지 않는다.
 
     계산 기준:
         - 개별 종목 수익률: t월
         - 시장수익률: t월
         - 시가총액 가중치: t-1월
-        - 무위험금리: t-1월
+        - 수익률: 기본은 원수익률 (excess_return=True면 t-1월 무위험금리를 뺀 초과수익률)
         - Rolling window: 기본 24개월 (t-23 ~ t)
-        - 최소 유효 관측치: 기본 12개월
-        - 고유 변동성: OLS 회귀 잔차의 표본 표준편차
+        - 최소 유효 관측치: 기본 18개월 (24개월의 3/4)
+        - 고유 변동성: OLS 회귀 잔차의 표준편차, 자유도 n-2 (절편·기울기 2개를 추정했으므로)
         - 연율화하지 않음
 
     추가 변수:
@@ -2006,13 +2022,15 @@ def calculate_idiosyncratic_volatility_24m(
             "min_periods는 3 이상 window 이하여야 합니다."
         )
 
+    if ddof not in (1, 2):
+        raise ValueError("ddof는 1 또는 2여야 합니다.")
+
     required_columns = [
         "Month",
         "Stock_Code",
         "adjusted_monthly_return",
-        "market_cap",
-        "risk_free_rate"
-    ]
+        "market_cap"
+    ] + (["risk_free_rate"] if excess_return else [])
 
     missing_columns = [
         col for col in required_columns
@@ -2050,9 +2068,8 @@ def calculate_idiosyncratic_volatility_24m(
     # 숫자형 변환 및 무한대 처리
     numeric_columns = [
         "adjusted_monthly_return",
-        "market_cap",
-        "risk_free_rate"
-    ]
+        "market_cap"
+    ] + (["risk_free_rate"] if excess_return else [])
 
     for col in numeric_columns:
         df[col] = (
@@ -2112,50 +2129,54 @@ def calculate_idiosyncratic_volatility_24m(
     )
 
     # ================================================
-    # 4. 전월 무위험금리 계산
+    # 4. 전월 무위험금리 계산 (excess_return=True일 때만)
     # ================================================
 
-    rf_unique_counts = (
-        df.groupby("_month")["risk_free_rate"].nunique()
-    )
-
-    if (rf_unique_counts > 1).any():
-        raise ValueError(
-            "동일 월에 서로 다른 무위험금리가 존재합니다."
+    if excess_return:
+        rf_unique_counts = (
+            df.groupby("_month")["risk_free_rate"].nunique()
         )
 
-    rf_by_month = (
-        df.groupby("_month")["risk_free_rate"]
-        .first()
-        .sort_index()
-    )
+        if (rf_unique_counts > 1).any():
+            raise ValueError(
+                "동일 월에 서로 다른 무위험금리가 존재합니다."
+            )
 
-    # 누락된 달력 월까지 포함
-    all_months = pd.period_range(
-        start=df["_month"].min(),
-        end=df["_month"].max(),
-        freq="M"
-    )
+        rf_by_month = (
+            df.groupby("_month")["risk_free_rate"]
+            .first()
+            .sort_index()
+        )
 
-    rf_by_month = rf_by_month.reindex(all_months)
+        # 누락된 달력 월까지 포함
+        all_months = pd.period_range(
+            start=df["_month"].min(),
+            end=df["_month"].max(),
+            freq="M"
+        )
 
-    # 정확히 전월의 연율 무위험금리
-    rf_lagged = rf_by_month.shift(1)
+        rf_by_month = rf_by_month.reindex(all_months)
 
-    # 연율 퍼센트 -> 월간 소수 수익률
-    rf_monthly = (
-        (1 + rf_lagged / 100) ** (1 / 12) - 1
-    )
+        # 정확히 전월의 연율 무위험금리
+        rf_lagged = rf_by_month.shift(1)
+
+        # 연율 퍼센트 -> 월간 소수 수익률
+        rf_monthly = (
+            (1 + rf_lagged / 100) ** (1 / 12) - 1
+        )
 
     # ================================================
-    # 5. 종목 및 시장 초과수익률 계산
+    # 5. 종목 및 시장 수익률 (기본: 원수익률, excess_return=True: 초과수익률)
     # ================================================
 
     df["_market_return"] = df["_month"].map(
         market["market_return"]
     )
 
-    df["_rf_monthly"] = df["_month"].map(rf_monthly)
+    # 원수익률이면 0을 빼므로 아래 _excess 열은 원수익률과 같다
+    df["_rf_monthly"] = (
+        df["_month"].map(rf_monthly) if excess_return else 0.0
+    )
 
     # 종목 초과수익률
     df["_stock_excess"] = (
@@ -2256,10 +2277,10 @@ def calculate_idiosyncratic_volatility_24m(
             # 회귀 잔차
             residuals = y - predicted
 
-            # 고유 변동성 = 잔차의 표본 표준편차
+            # 고유 변동성 = 잔차의 표준편차 (기본 자유도 n-2)
             stock_ivol[i] = np.std(
                 residuals,
-                ddof=1
+                ddof=ddof
             )
 
         # ============================================
@@ -2302,6 +2323,8 @@ def calculate_idiosyncratic_volatility_24m(
         )
 
         print(f"\n파일 저장 완료: {output_file}")
+
+    return result
 
 
 def calculate_shares_outstanding_growth(df, max_fill_months=3):
@@ -3219,6 +3242,39 @@ def drop_columns(
     return processed_df
 
 
+def clean_structured_v2(df: pd.DataFrame) -> pd.DataFrame:
+    """03b·04가 쓰는 final_structured_data_v2.csv 규칙으로 결측을 처리하고 정리한다.
+
+    data_cleaning_pipeline(features.parquet 형태)과 다른 점:
+      1. target이 없는 행을 먼저 지우고, 남은 행으로 같은 달 중앙값을 구해 채운다
+      2. 주식수 증가율도 같은 달 중앙값으로 채운다 → shares_growth_median_imputed
+      3. 개인·외국인 비율 중 하나라도 비었으면 표시 하나 → investor_flow_median_imputed
+      4. retail·foreign(순매수 금액)은 남기고 BPS만 지운다
+    04_model.py의 IMPUTED가 위 표시 열 이름을 쓴다.
+    """
+    df = drop_missing_target_rows(df)
+    df = fill_pbr_missing(df)              # pbr_imputed: 같은 달 중앙값 (0도 결측으로 본다)
+    df = handle_pbr_collection_error(df)   # pbr_collection_error: 그달 PBR이 모두 0·결측
+
+    month = pd.to_datetime(df["Month"]).dt.to_period("M")
+
+    col = "shares_outstanding_growth_12m"
+    missing = df[col].isna()
+    df[col] = df[col].fillna(df.groupby(month)[col].transform("median"))
+    df["shares_growth_median_imputed"] = missing.astype(int)
+
+    flow_cols = ["retail_to_mcap", "foreign_to_mcap"]
+    missing = df[flow_cols].isna().any(axis=1)
+    for c in flow_cols:
+        df[c] = df[c].fillna(df.groupby(month)[c].transform("median"))
+    df["investor_flow_median_imputed"] = missing.astype(int)
+
+    df = convert_bool_to_int(df)       # shares_growth_imputed, pbr_imputed, pbr_collection_error → 0/1
+    df = rename_imputation_flags(df)   # shares_growth_imputed → shares_growth_proxy_used, pbr_imputed → pbr_median_imputed
+    df = drop_columns(df, columns=["BPS"])
+    return filter_data_by_date(df, "2002-04-01", PROC / "final_structured_data_v2.csv")
+
+
 # ============================================================
 # 6. Pipelines
 # ============================================================
@@ -3378,7 +3434,7 @@ def feature_calculation_pipeline():
         input_df=base_df,
         output_file=PROC / "final_structured_data_with_ivol.csv",
         window=24,
-        min_periods=12
+        min_periods=18  # 11/26 결정 계산식(feat_build_yw.py)과 같게. 원수익률, 자유도 n-2는 함수 기본값
     )
 
     base_df = pd.read_csv(
@@ -3394,6 +3450,11 @@ def feature_calculation_pipeline():
 
 
 def data_cleaning_pipeline(base_df: pd.DataFrame) -> pd.DataFrame:
+    """features.parquet 형태로 정리한다 (0 대체, 개인·외국인 표시 따로, retail·foreign 삭제).
+
+    주의: 저장 이름은 final_structured_data_v2.csv지만 03b·04가 쓰는 v2와 규칙이 다르다.
+    03b·04용 v2는 structured_v2_pipeline(clean_structured_v2)으로 만든다.
+    """
 
     # 1. PBR 수집 오류 처리
     base_df = handle_pbr_collection_error(base_df)
@@ -3429,6 +3490,36 @@ def data_cleaning_pipeline(base_df: pd.DataFrame) -> pd.DataFrame:
     generate_quality_report(base_df)
 
 
+def structured_v2_pipeline() -> pd.DataFrame:
+    """panel.parquet + 미리 수집한 외부 자료 → final_structured_data_v2.csv (03b·04 입력)
+
+    입력  data/processed/panel.parquet           01 출력
+          data/processed/investor_revised.csv    개인·외국인 순매수 (investor_collect_pipeline, KRX 로그인 필요)
+          data/processed/pbr.csv                 PBR·BPS (pbr_collect_pipeline, KRX 로그인 필요)
+          data/processed/RiskFree_Rate_CD91.csv  한국은행 ECOS CD(91일) 월평균 금리, 수동 다운로드 (월, 연율 %)
+    출력  data/processed/final_structured_data_v2.csv
+    실행  Quant 폴더에서 python src/02_features.py --v2
+
+    수집은 여기서 하지 않는다. v2 규칙대로 베타는 같은 달 금리(rf_lag=0)를 쓴다. 결측 처리는 clean_structured_v2.
+    고유변동성·6-2 모멘텀(11/26 최종 12개 변수)도 여기서 계산해 붙인다. 행을 지우기 전 전체 기간(2000~)으로
+    계산해야 2002-04 첫 행부터 24개월 이력이 잡힌다. 계산식은 함수 기본값 = 결정 때 쓴 feat_build_yw.py와 같다.
+    두 변수의 빈칸은 채우지 않는다 (04가 0.5 + 변수명_missing으로 처리).
+    """
+    df = load_long_data_from_local()
+    df = join_investor_data(df, load_investor_data_from_local())
+    df = add_investor_flow_ratios(df.rename(columns={"개인": "retail", "외국인": "foreign"}))
+    df = join_risk_free_rate(df, load_risk_free_rate_from_local())
+    df = calculate_market_beta_24m(df, rf_lag=0)
+    df = join_pbr(df)
+    df = calculate_momentum(df, min_months=8)
+    df = calculate_volatility_12m(df, min_obs=9)
+    df = calculate_target(df)
+    df = calculate_shares_outstanding_growth(df, max_fill_months=3)
+    df = calculate_idiosyncratic_volatility_24m(df)   # 원수익률 시장모형, 24개월 중 최소 18개월, 자유도 n-2
+    df = calculate_momentum_6m(df, min_months=4)      # t-5 ~ t-1 복리 누적, 5개월 중 최소 4개월
+    return clean_structured_v2(df)
+
+
 def industry_collect_pipeline():
     base_df = pd.read_csv(
             PROC / "final_structured_data_with_shares_growth.csv",
@@ -3445,25 +3536,39 @@ def industry_collect_pipeline():
         delay=1.0
     )
 
+# v2를 만들 때 배포 데이터 밖에서 와야 하는 자료 (data/processed에 둔다) → 없을 때 알려 줄 받는 법
+V2_INPUTS = {
+    "investor_revised.csv": "개인·외국인 순매수 → python src/02_features.py --collect (KRX 로그인·pykrx, Docker 밖)",
+    "pbr.csv": "PBR·BPS → python src/02_features.py --collect (KRX 로그인·pykrx, Docker 밖)",
+    "RiskFree_Rate_CD91.csv": "CD(91일) 월평균 금리 → 한국은행 ECOS에서 직접 내려받는다 (월, 연율 %)",
+}
+
+
 def main():
+    """기본: v2가 없으면 만든다 (run_all.py --all도 이 경로). 있으면 건너뛴다.
 
-    # base_df = pd.read_csv(
-    #        PROC / "final_structured_data_with_mom6.csv",
-    #        dtype={"Stock_Code": "string"}
-    #)
+    --v2      : 있어도 v2를 다시 만든다
+    --collect : v2 입력 중 KRX 자료(개인·외국인 순매수, PBR)를 받는다. .env에 KRX_ID·KRX_PW, pykrx 필요 → Docker 밖에서
+    """
+    if "--collect" in sys.argv:
+        panel = load_long_data_from_local()
+        investor_collect_pipeline(panel)
+        pbr_collect_pipeline(panel)
+        return
 
-    # investor_collect_pipeline(base_df)
-    # investor_join_pipeline(base_df)
+    v2 = PROC / "final_structured_data_v2.csv"
+    if v2.is_file() and "--v2" not in sys.argv:
+        print(f"[02] {v2} 있음 → 건너뜀 (다시 만들려면 --v2)")
+        return
 
-    # data_cleaning_pipeline(base_df)
-
-    # base_df = pd.read_csv(
-    #            PROC / "final_structured_data_v2.csv",
-    #            dtype={"Stock_Code": "string"}
-    #        )
-
-    # save_features()
-    check_output_exists()
+    missing = [f for f in V2_INPUTS if not (PROC / f).is_file()]
+    if missing:
+        raise FileNotFoundError(
+            f"[02] v2를 만들 외부 자료가 {PROC}에 없다:\n"
+            + "\n".join(f"  - {f}: {V2_INPUTS[f]}" for f in missing)
+            + "\n  (또는 드라이브의 final_structured_data_v2.csv를 data/processed에 넣으면 이 단계를 건너뛴다)"
+        )
+    structured_v2_pipeline()
 
 
 if __name__ == "__main__":

@@ -5,12 +5,12 @@
    → data/processed/articles_clean.csv
 ② 목표가 상향 표: 이 파일을 돌리면(run_all.py --all) 만든다
 입력  data/processed/articles_clean.csv   ① 출력 (원문 포함 → 비공개). 2022–2025분이 생기면 config.yaml의 articles 목록에 추가한다
-      data/raw/Structured/*__raw_month_end_market_cap.csv   배포 시총 (수집 대상을 정할 때만 쓴다)
+      data/Project/*__raw_month_end_market_cap.csv          배포 시총 (config의 provided_dir, 수집 대상을 정할 때만 쓴다)
       tables/last_trading_days.csv        월별 마지막 거래일 (src/make_trading_days.py로 한 번 만든다)
-출력  tables/tp_monthly.csv               종목·월 표 (원문 없음 → 저장소에 올린다). 합치기 코드(지금은 임시 03b_merge.py)가 정형에 붙인다
+출력  data/raw/Structured/tp_monthly.csv   종목·월 표 (config의 tp_table, 원문 없음). 합치기 코드(지금은 임시 03b_merge.py)가 정형에 붙인다
 
 흐름: 기사 적재 → 월 배정 → 목표가 상향 라벨(label_tp, 키워드 규칙) → 수집 대상(전년 12월 말 시총 상위 200) × 그해 12개월 표에 집계
-기사 원문이 없는 환경(팀원 Docker·채점)에서는 표를 새로 만들지 않고 저장소의 tables/tp_monthly.csv를 쓴다.
+기사 원문이 없는 환경(팀원 Docker·채점)에서는 표를 새로 만들지 않고 드라이브에서 받은 표를 그대로 쓴다.
 이용 조건: 빅카인즈 기사 원문은 재배포 제한 → 저장소·제출물에 올리지 않는다(두 담당 교수님 회신, 2026-10-18).
 """
 import glob
@@ -22,9 +22,7 @@ import yaml
 
 cfg = yaml.safe_load(open("config.yaml", encoding="utf-8"))
 DATA = cfg["data_dir"]
-TABLES = cfg.get("tables_dir", "tables")  # run_clean3가 src/에 만드는 짧은 config에는 없다
-OUT = f"{TABLES}/tp_monthly.csv"
-MCAP = f"{DATA}/raw/Structured/*__raw_month_end_market_cap.csv"  # warmup·train·test 배포 시총
+MCAP = f"{DATA}/{cfg.get('provided_dir', 'Project')}/*__raw_month_end_market_cap.csv"  # warmup·train·test 배포 시총 (01과 같은 폴더)
 TOP_N = 200  # 수집 대상: 전년 12월 말 시총 상위 200 (11/22 결정, 그해가 시작되기 전에 알 수 있는 정보)
 # 목표가 상향 키워드 v0: 연습장 news/theme_rules.py의 '목표가_상향'과 같다 (v1에서도 이 테마는 그대로, 제외 패턴 없음)
 TP_WORDS = ["목표가↑", "목표가 상향", "목표주가 상향", "목표주가↑", "투자의견 상향", "매수로 상향"]
@@ -252,11 +250,13 @@ def build_tp_table(articles: pd.DataFrame, frame: pd.DataFrame, last_days: pd.Se
 
 
 if __name__ == "__main__":
+    # 경로는 여기서 읽는다: run_clean3가 이 파일을 불러올 때 쓰는 짧은 config에는 articles·tables_dir·tp_table이 없다
     paths = [f"{DATA}/{p}" for p in cfg["articles"]]
-    days = f"{TABLES}/last_trading_days.csv"
+    days = f"{cfg['tables_dir']}/last_trading_days.csv"
+    out = f"{DATA}/{cfg['tp_table']}"
     missing = [p for p in paths + [days] if not os.path.exists(p)]
     if missing:  # 팀원 Docker·채점 환경: 기사 원문이 없다
-        print(f"[03] 없는 파일 {missing} → 표를 새로 만들지 않고 저장소의 {OUT}를 그대로 쓴다")
+        print(f"[03] 없는 파일 {missing} → 표를 새로 만들지 않고 {out}를 그대로 쓴다")
     else:
-        build_tp_table(load_articles(paths), news_frame(), pd.read_csv(days)["date"]).to_csv(OUT, index=False)
-        print(f"[03] {OUT} 저장")
+        build_tp_table(load_articles(paths), news_frame(), pd.read_csv(days)["date"]).to_csv(out, index=False)
+        print(f"[03] {out} 저장")

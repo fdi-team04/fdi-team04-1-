@@ -28,7 +28,7 @@ MIN_STOCKS = 10    # 이보다 종목이 적은 달은 ic를 결측으로 둔다
 MIN_YEARS_UP = 6   # 검증 11년 중 6년 이상 연평균 IC가 올라야 통과 (보고서 3.1 조건 3)
 # 그림: 단계마다 고정 색(순서대로, 돌려 쓰지 않음)과 이름. 이름은 04 STAGES 순서이고 글꼴 문제로 영문
 COLORS = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"]
-STAGE_NAMES = ["base", "+rev, mom", "+vol, issue", "+retail, foreign", "+tp_up"]
+STAGE_NAMES = ["base", "+rev, mom", "+vol, issue", "+retail, foreign", "+tp_up", "+ivol, mom6"]
 
 
 def load_predictions(path: str) -> pd.DataFrame:
