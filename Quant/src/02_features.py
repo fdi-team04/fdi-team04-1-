@@ -823,7 +823,7 @@ def collect_industry_data(
 def save_features() -> None:
     """최종 정형 데이터셋을 02 단계의 출력 파일로 저장한다."""
 
-    input_file = PROC / "final_structured_data_v2.csv"
+    input_file = PROC / "final_structured_data.csv"
     output_file = PROC / "features.parquet"
 
     if not input_file.is_file():
@@ -3025,15 +3025,6 @@ def fill_investor_flow_missing(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-def handle_outliers(df: pd.DataFrame) -> pd.DataFrame:
-    """Apply feature-specific outlier treatment while preserving valid observations.
-
-    Use monthly cross-sectional cutoffs only (e.g. 1%/99% within each month);
-    cutoffs pooled across months would leak test-period information.
-    """
-    pass
-
-
 def filter_data_by_date(
     df,
     start_date,
@@ -3424,7 +3415,7 @@ def data_cleaning_pipeline(base_df: pd.DataFrame) -> pd.DataFrame:
 
     # 9. 데이터 기간 설정
     base_df = filter_data_by_date(base_df, "2002-04-01",
-                                  PROC / "final_structured_data_v2.csv")
+                                  PROC / "final_structured_data.csv")
         
     generate_quality_report(base_df)
 
@@ -3447,22 +3438,6 @@ def industry_collect_pipeline():
 
 def main():
 
-    # base_df = pd.read_csv(
-    #        PROC / "final_structured_data_with_mom6.csv",
-    #        dtype={"Stock_Code": "string"}
-    #)
-
-    # investor_collect_pipeline(base_df)
-    # investor_join_pipeline(base_df)
-
-    # data_cleaning_pipeline(base_df)
-
-    # base_df = pd.read_csv(
-    #            PROC / "final_structured_data_v2.csv",
-    #            dtype={"Stock_Code": "string"}
-    #        )
-
-    # save_features()
     check_output_exists()
 
 
