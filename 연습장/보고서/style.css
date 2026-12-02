@@ -1,0 +1,23 @@
+@import url('https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap');
+body{font-family:'Gowun Dodum',sans-serif;font-size:10pt;line-height:1.75;color:#262626;margin:0;}
+h1{font-family:'Jua',sans-serif;font-weight:400;font-size:15pt;color:#2E4A62;margin:9mm 0 2mm;page-break-after:avoid;border-bottom:1.5px solid #8A9BAA;padding-bottom:1mm;}
+h2{font-family:'Jua',sans-serif;font-weight:400;font-size:12pt;color:#2E4A62;margin:5mm 0 1.5mm;page-break-after:avoid;}
+p{margin:1.2mm 0;text-align:justify;}
+table{border-collapse:collapse;width:100%;margin:2mm 0 3mm;font-size:8.8pt;line-height:1.5;}
+tr{page-break-inside:avoid;}
+th,td{border-bottom:1px solid #DADADA;padding:1.3mm 1.8mm;text-align:left;vertical-align:top;}
+th{font-family:'Jua',sans-serif;font-weight:400;color:#333;border-bottom:1.5px solid #8A9BAA;background:#F4F6F8;}
+.cap{font-family:'Jua',sans-serif;font-size:9.5pt;color:#444;margin:3mm 0 0;page-break-after:avoid;}
+.note{font-size:8.6pt;color:#666;margin:0 0 2mm;}
+.tbd{background:#FFF2B3;padding:0 1mm;border-radius:1mm;}
+.chk{background:#FBE1DC;padding:0 1mm;border-radius:1mm;font-size:8.8pt;}
+.cover{height:240mm;display:flex;flex-direction:column;justify-content:center;text-align:center;page-break-after:always;}
+.cover .t1{font-size:12pt;color:#555;} .cover .t2{font-family:'Jua',sans-serif;font-size:26pt;color:#2E4A62;margin:6mm 0;}
+.cover .t3{font-family:'Jua',sans-serif;font-size:15pt;margin:2mm 0 10mm;}
+.ic{display:inline-block;border:2px solid #2E4A62;border-radius:3mm;padding:3mm 8mm;font-family:'Jua',sans-serif;font-size:14pt;color:#2E4A62;margin:4mm auto;}
+.cover table{width:70%;margin:6mm auto;font-size:10pt;} .cover td,.cover th{text-align:center;}
+.sum{border-top:1px solid #CCC;border-bottom:1px solid #CCC;padding:2mm 0;margin:2mm 0;}
+.pb{page-break-before:always;}
+ol,ul{margin:1mm 0;padding-left:6mm;} li{margin:0.6mm 0;}
+.ref p{padding-left:6mm;text-indent:-6mm;font-size:8.8pt;margin:0.8mm 0;}
+.draft{position:fixed;top:-12mm;right:0;font-size:8pt;color:#B04A3A;}
