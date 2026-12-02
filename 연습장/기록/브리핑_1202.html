@@ -1,0 +1,66 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>12/2 브리핑</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap">
+<style>
+body{font-family:'Gowun Dodum',sans-serif;font-size:10.3pt;line-height:1.72;color:#2B2B2B;margin:0;}
+.top{display:flex;justify-content:space-between;font-size:9pt;color:#7A7A7A;border-bottom:1px solid #BDBDBD;padding-bottom:1.5mm;margin-bottom:7mm;}
+h1{font-family:'Jua',sans-serif;font-weight:400;font-size:22pt;margin:0 0 1mm;color:#2E4A62;}
+.meta{font-size:9.5pt;color:#6B6B6B;margin-bottom:5mm;}
+h2{font-family:'Jua',sans-serif;font-weight:400;font-size:14.5pt;color:#2E4A62;margin:8mm 0 2mm;page-break-after:avoid;}
+h3{font-family:'Jua',sans-serif;font-weight:400;font-size:11pt;color:#555;margin:3.5mm 0 1mm;page-break-after:avoid;}
+.lead{border-top:1px solid #D5D5D5;border-bottom:1px solid #D5D5D5;padding:2.5mm 0;margin:3mm 0;}
+table{border-collapse:collapse;width:100%;margin:2mm 0;font-size:9.6pt;}
+tr{page-break-inside:avoid;}
+th,td{border-bottom:1px solid #DADADA;padding:1.6mm 2mm;text-align:left;vertical-align:top;}
+th{font-family:'Jua',sans-serif;font-weight:400;color:#444;border-bottom:1.5px solid #8A9BAA;background:#F4F6F8;}
+.q{font-family:'Jua',sans-serif;color:#9A5B22;}
+.fix{color:#2E6B3E;}
+.warn{background:#FBF3E8;border-radius:3mm;padding:2.5mm 4mm;margin:2mm 0;page-break-inside:avoid;}
+.guess{color:#8A8A8A;font-size:9pt;}
+ul,ol{margin:1mm 0;padding-left:6mm;} li{margin:0.8mm 0;}
+.em{font-family:'Jua',sans-serif;color:#2E4A62;}
+.chk{color:#2E6B3E;font-size:9.3pt;} .pb{page-break-before:always;}</style></head><body><div class="top"><span>금융데이터인텔리전스 4팀</span><span>2026. 12. 2</span></div>
+<h1>12/2 브리핑</h1>
+<div class="meta">11/30 피드백 반영과 이번 주 진행</div>
+<div class="lead"><span class="em">한 줄 요약</span><br>
+test 결과를 보지 않은 상태에서 <b>모델 동결 범위를 확정</b>했고, test 기간(2022–2025) 정형·뉴스 데이터는 <b>12/5 완성</b> 예정이다. 완성 후 고정 모형으로 2022–2025를 <b>한 번만</b> 예측한다.</div>
+
+<h2>1. 11/30 피드백 반영</h2>
+<table>
+<tr><th style="width:38%">피드백</th><th>반영</th></tr>
+<tr><td>test 결과는 보면 안 된다</td><td>test 데이터 완성 전에 동결 범위를 문서로 확정하고 git에 기록 (커밋 시각이 증거)</td></tr>
+<tr><td>IC 0.05를 넘기는 게 아니라 높이는 것이 목표</td><td>train 안에서 변수 12개로 IC 0.0905 → 0.0964 (2011–2021, 11년 중 9년 상승)</td></tr>
+<tr><td>2026년은 임의로 상정해서 처리</td><td>2026년 1~5월 데이터를 같은 규칙으로 모아 고정 모형으로 1~6월 예측</td></tr>
+</table>
+
+<h2>2. 모델 동결 범위 (확정)</h2>
+<table>
+<tr><th style="width:24%">항목</th><th>고정 내용</th></tr>
+<tr><td>변수 12개</td><td>정형 9개(베타, 규모, B/M, 단기 반전, 모멘텀, 변동성, 주식 발행, 개인·외국인 순매수) + 목표가 상향 + 고유변동성 + 6–2 모멘텀</td></tr>
+<tr><td>전처리</td><td>결측은 그달 단면 중앙값 등으로 처리 후 그달 안 순위(0~1), 결측 표시 칸 포함. 업종·DART는 쓰지 않음</td></tr>
+<tr><td>뉴스 규칙</td><td>제목 키워드, 그달 마지막 평일 전 기사 = 그달, 수집 대상 = 전년 12월 말 시총 상위 200</td></tr>
+<tr><td>모델</td><td>XGBoost (300, 깊이 4, 0.05, 0.8), seed 42</td></tr>
+<tr><td>학습</td><td>2002-04 ~ 2021-11 행으로 한 번만 학습 (2021-12 행의 정답은 2022-01 = test라 제외), test 기간 재학습 없음</td></tr>
+<tr><td>기록</td><td>동결 범위 문서 커밋 → 학습 후 model-freeze 태그 커밋 → 그다음에만 test 예측</td></tr>
+</table>
+
+<h2>3. 이번 주 진행</h2>
+<table>
+<tr><th style="width:16%">날짜</th><th>할 일</th><th style="width:16%">담당</th></tr>
+<tr><td>12/2</td><td>동결 범위 확정 · 결합 코드 .py 전환 · 이용 가능 시점표</td><td>영섭 · 예원 · 아영</td></tr>
+<tr><td>12/3</td><td>test 기간 정형 데이터 수집 · 2023–2025 뉴스 수집 대상 200종목</td><td>예원 · 영섭</td></tr>
+<tr><td>12/4</td><td>정형 파생 변수 계산 · 2022–2025 뉴스 수집·정리</td><td>예원 · 이안·아영</td></tr>
+<tr><td>12/5</td><td>test 데이터(정형 + 뉴스) 완성 → 2022–2025 예측 한 번 (predictions_self_test.csv)</td><td>예원 · 이안</td></tr>
+<tr><td>~12/7</td><td>2026년 1~5월 데이터 → 2026년 1~6월 예측 (predictions.csv)</td><td>예원 · 이안</td></tr>
+<tr><td>12/8~12/12</td><td>보고서, 발표자료, README, data_manifest, 재현 점검</td><td>전원</td></tr>
+<tr><td>12/13</td><td>제출</td><td>전원</td></tr>
+</table>
+
+<h2>4. 이용 가능 시점 (누수 방지)</h2>
+<table>
+<tr><th style="width:30%">자료</th><th>예측에 쓰는 시점</th></tr>
+<tr><td>주가·시총·주식 수·수익률</td><td>그달 마지막 거래일 값 → 다음 달 예측</td></tr>
+<tr><td>개인·외국인 순매수</td><td>그달 합계 ÷ 전월 말 시총 → 다음 달 예측</td></tr>
+<tr><td>뉴스 (목표가 상향)</td><td>그달 마지막 평일 전날까지 기사 → 다음 달 예측</td></tr>
+<tr><td>뉴스 수집 대상</td><td>전년 12월 말 시총 상위 200</td></tr>
+</table>
+</body></html>
