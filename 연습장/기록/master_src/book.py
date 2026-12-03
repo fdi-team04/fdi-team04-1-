@@ -1,6 +1,6 @@
 import re, os, html as H, sys
 sys.path.insert(0, os.path.dirname(__file__))
-import p1, p3, p4, p6, p7, chat
+import p1, p3, p4, p6, p7, p8, chat
 B = "/home/user/fdi-team04-1-/연습장"
 def md2html(t):
     out, lines, i = [], t.split("\n"), 0
@@ -82,6 +82,8 @@ for i,x in enumerate(p1.P):
 
 CH = []  # (부, 장 제목, html)
 def add(part, title, html): CH.append((part, title, html))
+add("0부. 지금 당장 (12/3 기준)", "현황판: 누가 무엇을, 어디까지", p8.STATUS)
+add("0부. 지금 당장 (12/3 기준)", "마감까지 8단계 체크리스트 (12/13 제출 · 12/16 발표)", p8.CHECK)
 add("1부. 시작하기", "이 책 읽는 법: 필요한 길만 골라 읽기", p7.READ)
 add("1부. 시작하기", "프로젝트 흐름 한 장", p7.FLOW)
 add("1부. 시작하기", "한 장 요약과 목표", "".join(p1.P[:1]) + "".join(p1.P[1:p1.P.index(next(x for x in p1.P if "2부. 기초 개념" in x))]))
@@ -107,7 +109,7 @@ for part, lst in docs:
     if part.startswith("11부"): add(part, "12/1–12/3에 한 일 한눈에", p7.WEEK)
     for title, path in lst:
         n += 1; add(part, title, embed(path, f"d{n}"))
-add("12부. 이 채팅에서 오간 질문과 결정", "날짜별 질문과 답 (11/23–12/3)", "".join(chat.P) + "".join(chat.item(d,q,a) for d,q,a in p7.CHAT))
+add("12부. 이 채팅에서 오간 질문과 결정", "날짜별 질문과 답 (11/23–12/3)", "".join(chat.P) + "".join(chat.item(d,q,a) for d,q,a in p7.CHAT + p8.CHAT))
 i4 = p4.P.index(next(x for x in p4.P if "5부. 파일 지도" in x))
 add("13부. 팀·파일·남은 일", "팀원별 과업: 한 것 · 남은 것 · 어떻게", "".join(p4.P[1:i4]))
 add("13부. 팀·파일·남은 일", "파일 지도: 이 파일은 뭐야?", "".join(p4.P[i4+1:]))
@@ -136,6 +138,9 @@ h2.ch{page-break-before:always;font-size:16pt;}
 .ex{background:#F4F6F8;border-radius:3mm;padding:2mm 4mm;margin:1.5mm 0;}
 .one{border-left:3px solid #2E4A62;padding:1mm 3mm;margin:2mm 0;font-family:'Jua',sans-serif;color:#2E4A62;}
 table.flow th{width:16%;background:#F4F6F8;}
+table.ck td{font-size:9.4pt;} table.ck td:first-child{font-size:12pt;color:#8A9BAA;text-align:center;}
+table.ck tr.me td{background:#FFF6D6;} .hl{background:#FFF6D6;padding:0 1mm;}
+table.dday th,table.dday td{text-align:center;font-size:8.6pt;border:1px solid #DADADA;padding:1.2mm;}
 .intro{background:#EEF3F7;border-radius:4mm;padding:4mm 6mm;margin:4mm 0 8mm;font-size:11pt;line-height:1.8;}
 .intro .ih{font-family:'Jua',sans-serif;font-size:15pt;color:#2E4A62;margin-bottom:1mm;}
 .big{font-size:11.2pt;line-height:1.85;background:#FBF7EF;border-radius:3mm;padding:3mm 5mm;margin:2mm 0 4mm;}
@@ -158,7 +163,7 @@ for part, title, h in CH:
         it = p7.INTRO.get(part); body.append(f'<h2 class="part">{part}</h2>' + (f'<div class="intro"><div class="ih">{it[0]}</div>{it[1]}</div>' if it else '')); toc.append(f'<tr><td class="tp" colspan="2">{part}</td></tr>'); last = part
     k += 1
     body.append(f'<h2 class="ch" id="c{k}">{k}. {title}</h2>{h}'); toc.append(f'<tr><td style="width:8%">{k}</td><td>{title}</td></tr>')
-cover = f'''<div style="height:60mm"></div><h1 style="font-size:30pt">주식 수익률 순위 예측 프로젝트<br>4팀의 모든 기록</h1><div style="font-family:Jua;color:#9A5B22;font-size:13pt;margin-top:2mm">개정판 · 12월 3일까지</div>
+cover = f'''<div style="height:60mm"></div><h1 style="font-size:30pt">주식 수익률 순위 예측 프로젝트<br>4팀의 모든 기록</h1><div style="font-family:Jua;color:#9A5B22;font-size:13pt;margin-top:2mm">개정판 · 12월 3일까지 · 맨 앞 0부 = 지금 할 일</div>
 <div class="meta" style="font-size:11pt">금융데이터인텔리전스 4팀 · 2026년 11–12월 · 정리: 위영섭</div>
 <div class="lead" style="margin-top:20mm">"다음 달 코스피 종목 수익률 순위 예측" 프로젝트에서 4팀이 한 모든 일을 담았다. <b>1부</b>에 읽는 길 안내·흐름 한 장·기초 개념·문장 해독기, <b>2부</b>에 전체 이야기·중간→기말 변화·먼저 인정할 약점을 두었다. 3–11부는 그때그때 만든 원본 문서를 날짜순으로, 12부는 채팅 질문과 답, 13부는 팀·파일·남은 일·예상 질문, 부록은 숫자표와 용어 사전 119개다. 원본 문서는 만든 날 내용 그대로라, 뒤에 바뀐 결론은 1·2부와 부록이 기준이다.<br><span style="color:#888;font-size:9pt">개정판 2026. 12. 3 · 12/1–12/3 내용 추가, 표현 수정</span></div>
 <h2 style="page-break-before:always">목차</h2><table class="toc">{"".join(toc)}</table>'''
