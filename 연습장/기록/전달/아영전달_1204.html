@@ -1,0 +1,44 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap">
+<style>
+body{margin:0;background:#F6F4EF;font-family:'Gowun Dodum',sans-serif;color:#2B2B2B;width:760px;}
+.w{padding:34px 32px 30px;}
+h1{font-family:Jua;font-weight:400;font-size:30px;color:#2E4A62;margin:0 0 4px;}
+.m{font-size:14px;color:#888;margin-bottom:20px;}
+.c{background:#fff;border-radius:16px;padding:18px 22px;margin-bottom:14px;border:1px solid #E4E0D6;}
+.h{font-family:Jua;font-size:21px;color:#2E4A62;margin-bottom:10px;}
+.h span{display:inline-block;background:#2E4A62;color:#fff;border-radius:50%;width:28px;height:28px;text-align:center;line-height:28px;font-size:16px;margin-right:8px;}
+table{border-collapse:collapse;width:100%;font-size:16px;}
+th{font-family:Jua;font-weight:400;text-align:left;color:#555;background:#F1F4F7;padding:7px 8px;}
+td{padding:7px 8px;border-bottom:1px solid #EEE;vertical-align:top;}
+td b{color:#9A5B22;}
+.s{font-size:13.5px;color:#888;margin-top:8px;line-height:1.6;}
+code{background:#F1F4F7;border-radius:5px;padding:1px 6px;font-size:14px;}
+.f{font-size:16px;line-height:1.8;}
+.warn{background:#FFF6D6;border-color:#F0DFA0;}
+</style></head><body><div class="w">
+<h1>아영님 답변 정리</h1><div class="m">12/4 · 위영섭</div>
+
+<div class="c"><div class="h"><span>1</span>이름 겹침 4건: 옛 회사 행에 name_last 넣기</div>
+<table><tr><th>옛 코드 · 이름</th><th>name_last</th><th>이유</th></tr>
+<tr><td>007700 F&amp;F</td><td><b>2021-04</b></td><td>383220 F&amp;F 2021-05 상장</td></tr>
+<tr><td>003300 한일시멘트</td><td><b>2018-07</b></td><td>300720 한일시멘트 2018-08 상장</td></tr>
+<tr><td>008060 대덕전자</td><td><b>2020-04</b></td><td>353200 대덕전자 2020-05 상장</td></tr>
+<tr><td>009540 현대중공업</td><td><b>2019-05</b></td><td>2019-06 한국조선해양으로 사명 변경<br>(329180 현대중공업은 2021-09 상장)</td></tr></table>
+<div class="s">앞 3개는 새 회사 시총이 처음 나온 달 기준(데이터 확인). 현대중공업 변경월만 데이터 밖 정보예요.</div></div>
+
+<div class="c"><div class="h"><span>2</span>tp_up 코드 위치</div>
+<div class="f">브랜치 <code>claude/gracious-fermat-5vr5w2</code> · 폴더 <code>연습장/news/</code><br>
+<b style="font-family:Jua;font-weight:400;color:#2E4A62">1단계</b> <code>영섭_테마스크리닝.py articles_clean.csv</code> → theme_monthly.csv<br>
+<span style="font-size:14px;color:#888">정리된 기사 파일(원문이라 깃엔 없음) · 키워드는 같은 폴더 theme_rules.py</span><br>
+<b style="font-family:Jua;font-weight:400;color:#2E4A62">2단계</b> <code>영섭_목표가변수만들기.py theme_monthly.csv final_structured_data_raw.csv</code><br>→ 목표가상향_변수_합치기용.csv</div>
+<div class="s">⚠️ 2023년부터는 2022–2025 시총이 들어간 test 정형 파일이 있어야 상위 200을 고를 수 있어요.</div></div>
+
+<div class="c"><div class="h"><span>3</span>옛 이름 3개</div>
+<table><tr><td>329180</td><td>현대중공업 → HD현대중공업</td><td>2023년 변경</td></tr>
+<tr><td>298050</td><td>효성첨단소재 → HS효성첨단소재</td><td>2024년 변경</td></tr>
+<tr><td>381970</td><td>케이카 → KG모빌리티플랫폼</td><td><b>확실하지 않음</b><br>KRX·DART 사명 변경 이력 확인 부탁!</td></tr></table></div>
+
+<div class="c warn"><div class="h" style="margin-bottom:6px">보고서 정밀도 문장 수정</div>
+<div class="f">"정밀도 94~100%" ✗ → <b>"정밀도 100%(50건), 두 사람 판정 일치율 94%"</b> ✓</div></div>
+</div></body></html>
