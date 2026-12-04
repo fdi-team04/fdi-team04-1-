@@ -1,0 +1,42 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap">
+<style>
+body{margin:0;background:#F6F4EF;font-family:'Gowun Dodum',sans-serif;color:#2B2B2B;width:760px;}
+.w{padding:34px 32px 30px;} h1{font-family:Jua;font-weight:400;font-size:30px;color:#2E4A62;margin:0 0 4px;}
+.m{font-size:14px;color:#888;margin-bottom:20px;} .m code{font-size:13px;}
+.c{background:#fff;border-radius:16px;padding:18px 22px;margin-bottom:14px;border:1px solid #E4E0D6;}
+.h{font-family:Jua;font-size:21px;color:#2E4A62;margin-bottom:10px;}
+.h span{display:inline-block;background:#2E4A62;color:#fff;border-radius:50%;width:28px;height:28px;text-align:center;line-height:28px;font-size:16px;margin-right:8px;}
+table{border-collapse:collapse;width:100%;font-size:15.5px;} th{font-family:Jua;font-weight:400;text-align:left;color:#555;background:#F1F4F7;padding:7px 8px;}
+td{padding:7px 8px;border-bottom:1px solid #EEE;vertical-align:top;} td.f{font-family:monospace;font-size:14px;color:#2E4A62;white-space:nowrap;}
+.s{font-size:13.5px;color:#888;margin-top:8px;line-height:1.6;} code{background:#F1F4F7;border-radius:5px;padding:1px 6px;font-size:13.5px;}
+pre{background:#2B3440;color:#E8EEF3;border-radius:10px;padding:12px 14px;font-size:13.5px;line-height:1.7;margin:6px 0;white-space:pre-wrap;}
+ul{margin:4px 0;padding-left:20px;font-size:15.5px;line-height:1.8;} .warn{background:#FFF6D6;border-color:#F0DFA0;} .new{color:#C0602A;font-family:Jua;font-size:13px;}
+</style></head><body><div class="w">
+<h1>이안님께 · 영섭 최종 코드 안내</h1><div class="m">12/4 · 브랜치 <code>claude/gracious-fermat-5vr5w2</code> · 폴더 <code>연습장/news/</code> · 같은 내용 <code>최종코드_안내_영섭.md</code></div>
+<div class="c"><div class="h"><span>1</span>최종에 넣을 코드 5개</div>
+<table><tr><th>파일</th><th>하는 일 → 결과</th></tr>
+<tr><td class="f">theme_rules.py</td><td>제목 키워드 사전 (최종은 '목표가_상향'만)</td></tr>
+<tr><td class="f">영섭_테마스크리닝.py</td><td>정리된 기사 → 종목×월 기사 수, 월 배정 규칙 → theme_monthly.csv</td></tr>
+<tr><td class="f">영섭_목표가변수만들기.py</td><td>train 2001–2021 tp_up → 목표가상향_변수_합치기용.csv</td></tr>
+<tr><td class="f">영섭_목표가변수_2022이후.py <span class="new">NEW</span></td><td>test·2026 tp_up → 목표가상향_변수_2022이후.csv</td></tr>
+<tr><td class="f">영섭_수집대상만들기.py</td><td>전년 12월 말 시총 상위 200 → out/수집대상_YYYY_상위200.csv</td></tr></table></div>
+<div class="c"><div class="h"><span>2</span>같이 넣을 자료</div>
+<ul><li>company_list_최종.csv + company_list_추가22_2022.csv <span style="color:#888">(이름 겹침 4건 고친 뒤)</span></li>
+<li>겹치는이름_최종_근거.csv <span style="color:#888">(회사명 기간 근거 → manifest·부록용)</span></li>
+<li>out/수집대상_2022~2026_상위200.csv</li></ul></div>
+<div class="c"><div class="h"><span>3</span>2022 이후 tp_up 돌리는 법</div>
+<pre>python 영섭_테마스크리닝.py 정리된기사_2022이후.csv --start=2022-01 --end=2026-06
+python 영섭_목표가변수_2022이후.py theme_monthly.csv ../out 2022-01 2026-06</pre>
+<div class="s">기존 코드는 2021-12까지만 남게 막혀 있어서 기간만 풀었어요. 규칙은 그대로예요. train을 새 코드로 다시 만들어 기존 최종 파일과 비교 → <b>49,985행 tp_up 전부 일치</b>. 대상 밖 종목은 합칠 때 tp_up 0, news_missing 1.</div></div>
+<div class="c"><div class="h"><span>4</span>모델 데이터에 합치는 법</div>
+<ul><li><b>(month, code)</b> 기준 left join</li>
+<li>파일에 없는 종목(수집 대상 밖) → <b>tp_up 0, news_missing 1</b></li>
+<li>파일에 있는 종목 → news_missing 0 · 쓰는 열은 <b>tp_up</b> (n_tp_up 등은 기록용)</li>
+<li>train = 합치기용.csv, test·2026 = 2022이후.csv → 둘 다 같은 열</li></ul></div>
+<div class="c"><div class="h"><span>5</span>순서</div>
+<div style="font-size:15.5px;line-height:1.9">아영님 2022–2026 기사 정리 → <b>정리된 기사 파일</b>로 위 3번 두 줄 실행 → tp_up 파일 → 합치기 → <b>model-freeze 태그 뒤에만</b> test 예측</div>
+<div class="s">안 넣어도 되는 것: 감성·ESG·파일럿·step 코드, theme_rules_v0, 50건 뽑기 코드 (시도 기록용)</div></div>
+<div class="c warn"><div class="h" style="margin-bottom:6px">📌 동결 문서 7절 같이 부탁</div>
+<div style="font-size:15.5px;line-height:1.8">제출 모델은 XGBoost 그대로. <b>LightGBM·랜덤포레스트</b>도 같은 12개 변수·같은 학습 행(2002-04~2021-11)으로 한 번만 학습해서 <b>test IC를 결과와 상관없이</b> 보고서에 적어요. 예측 파일에는 안 씀. 설정은 yw_run/model_compare_yw.py와 같음.</div></div>
+</div></body></html>
