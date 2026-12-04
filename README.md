@@ -25,7 +25,7 @@ docker compose up --build
 ctrl + C
 ```
 
-`Python 3.11.x`가 나오고, `▶ src/04_model.py`부터 `▶ src/06_explain.py`까지 출력되면 준비 끝이다.
+`Python 3.11.x`가 나오고, `▶ src/03b_merge.py`부터 `▶ src/06_explain.py`까지 출력되면 준비 끝이다.
 
 ### 평소 사용
 
@@ -40,7 +40,7 @@ ctrl + C
 
 - 성공 여부: 실행 직후 `echo $?`(Windows PowerShell은 `$LASTEXITCODE`)가 `0`이면 성공. 실패하면 `Traceback`이 나오고, 바로 위 `▶` 줄이 실패한 단계다.
 - 결과는 내 컴퓨터의 `Quant/data/processed/`에 바로 생긴다.
-- Docker는 **CPU만** 쓴다. `run_all.py`는 기본으로 04 → 06만 돌린다 (만들어진 입력 파일 → 결과, 채점용 재현). `python run_all.py --all`이면 01 → 06 전부 돌린다 (원자료·외부 데이터·기사가 있을 때, 아래 "데이터 만들기" 참고).
+- Docker는 **CPU만** 쓴다. `run_all.py`는 기본으로 03b → 06을 돌린다 (v2·목표가 표 → 모델 입력 → 결과, 채점용 재현). `python run_all.py --all`이면 01 → 06 전부 돌린다 (배포 데이터부터, 아래 "데이터 만들기" 참고).
 - test까지 예측하려면 `docker compose run --rm pipeline python run_all.py --final` (검증은 `--final` 없이).
 - 코드 작성용 로컬 Python(conda 등)은 각자 자유다. 버전은 3.11로 맞추고, **보고서에 쓰는 결과는 Docker로 낸다.**
 - Windows에서 실행이 느리면 저장소를 WSL 안(`\\wsl$\Ubuntu\home\...`)에 받으면 빨라진다.
@@ -55,7 +55,7 @@ Team04/
 └── Quant/
     ├── Dockerfile  requirements.txt  config.yaml  run_all.py
     ├── src/
-    ├── tables/      (저장소에 올리는 작은 표, 원문 없음)
+    ├── tables/      (저장소에 올리는 작은 표: 마지막 거래일, 원문 없음)
     └── data/        (Git 제외)
 ```
 
@@ -65,27 +65,40 @@ Team04/
 | `Quant/Dockerfile` | Docker 이미지: Python 3.11 + 패키지 설치 | 공통 |
 | `Quant/requirements.txt` | 패키지 버전 고정 | 공통 |
 | `Quant/config.yaml` | 기간 구분, 데이터 경로(기사·모델 입력), 시드, XGBoost 설정 | 공통 |
-| `Quant/run_all.py` | 기본 `src/04` → `06` (만들어진 데이터 → 결과), `--all`이면 `01` → `06` | 공통 |
+| `Quant/run_all.py` | 기본 `src/03b` → `06` (v2·목표가 표 → 결과), `--all`이면 `01` → `06` | 공통 |
 | `Quant/src/01_load_clean.py` | 배포 데이터 결합·시점 정렬 | A |
-| `Quant/src/02_features.py` | 정형 변수 (기준선·통제·유지 후보) | A |
-| `Quant/src/03_text_features.py` | 정리된 기사 → 목표가 상향 종목·월 표 (`tables/tp_monthly.csv`) | B-2 |
+| `Quant/src/02_features.py` | 정형 v2: 정형 9개 + 고유변동성·6개월 모멘텀 (`--collect`: KRX 자료 받기) | A |
+| `Quant/src/03_text_features.py` | 정리된 기사 → 목표가 상향 종목·월 표 (`data/raw/Structured/tp_monthly.csv`) | B-2 |
 | `Quant/src/match_rules.py` | 제목 → 종목 매칭 규칙 v2 (기사 정리 코드가 불러 쓴다, 증권사 꼬리표 제거 포함) | B-1 |
 | `Quant/src/make_trading_days.py` | 월별 마지막 거래일 받기 (한 번만, Docker 밖에서) | B-2 |
 | `Quant/src/04_model.py` | 모델 입력 준비(월별 순위·결측 표시) + 확장 윈도우 학습·예측 | 미정 |
 | `Quant/src/05_evaluate.py` | 월별 Spearman IC, 단계 판정 (전체·상위 200) | 미정 |
 | `Quant/src/06_explain.py` | 방향 확인과 해석 (Fama-MacBeth: 정형 9개·H3·H4·규모별, SHAP) | 미정 |
-| `Quant/tables/` | 목표가 상향 종목·월 표, 마지막 거래일 (원문 없음, Git에 올림) | B-2 |
-| `Quant/data/` | `raw/` 원자료, `processed/` 결과 (Git 제외, 각자 드라이브에서 받음) | 각자 |
+| `Quant/tables/` | 마지막 거래일 (원문 없음, Git에 올림) | B-2 |
+| `Quant/data/` | `Project/` 배포 18개 파일, `raw/` 목표가 표·기사, `processed/` 외부 자료와 결과 (Git 제외, 각자 드라이브에서 받음) | 각자 |
 | `docs/` | 정의서, 자료 메모, 재수집 방법 | 각자 |
 
-## 데이터 만들기 (01–03)
+## 데이터 만들기 (01–03b)
 
-원자료·기사 원문이 있는 곳에서 `python run_all.py --all`(또는 단계별 실행)로 파일을 만든다. 기본 실행은 이 파일로 04 → 06만 돌린다.
+`python run_all.py --all`은 아래 순서로 돈다. 결과 파일이 이미 있는 단계(01·02)는 건너뛰므로 다시 만들 때는 그 파일을 지우거나 `--rebuild`(01)·`--v2`(02)를 붙여 단계별로 돌린다.
 
-- **정형 (01·02, 합치기)**: 배포 데이터 + 외부 데이터 → 정형 변수. 합치기 코드가 `tables/tp_monthly.csv`를 붙여 `data/processed/model_input.csv`(`config.yaml`의 `model_input`)를 만든다.
-- **목표가 표 (03)**: `data/processed/articles_clean.csv`(정리된 기사) → `tables/tp_monthly.csv`. 기사가 없는 환경에서는 건너뛰고 저장소의 표를 쓴다. 2022–2025 기사가 생기면 `config.yaml`의 `articles`에 추가해 다시 돌리고, 바뀐 표를 커밋한다.
+| 순서 | 단계 | 입력 → 출력 (`Quant/data/` 기준) |
+|---|---|---|
+| 1 | `01_load_clean.py` | `Project/` 배포 파일(warmup·train) → `processed/panel.parquet`. 폴더가 비어 있으면 드라이브에서 받는다 |
+| 2 | `02_features.py` | panel + 외부 자료 3개(아래) → `processed/final_structured_data_v2.csv` (정형 9개 + 고유변동성·6개월 모멘텀) |
+| 3 | `03_text_features.py` | `processed/articles_clean.csv` + `tables/last_trading_days.csv` → `raw/Structured/tp_monthly.csv`. 둘 중 하나라도 없으면 새로 만들지 않고 드라이브에서 받은 표를 쓴다 |
+| 4 | `03b_merge.py` | v2 + 목표가 표 → `processed/model_input.csv` (표가 없으면 정형만, 04는 정형 단계까지만 돈다) |
+| 5 | `04` → `05` → `06` | 학습·예측 → IC → 해석 |
 
-처음 한 번은 Docker 밖에서 `python src/make_trading_days.py`(pykrx 필요)로 `tables/last_trading_days.csv`를 만든다. 파일별 설명은 `Quant/tables/README.md`에 있다.
+배포 데이터만으로는 끝까지 돌지 않는다. 아래 자료는 Docker 밖에서 한 번 받아 둔다 (없으면 02가 무엇이 없는지와 받는 법을 알려 주고 멈춘다).
+
+| 파일 (`Quant/data/processed/`) | 쓰는 변수 | 받는 법 |
+|---|---|---|
+| `investor_revised.csv`, `pbr.csv` | 개인·외국인 순매수, B/M | `python src/02_features.py --collect` (pykrx, `.env`에 `KRX_ID`·`KRX_PW`) |
+| `RiskFree_Rate_CD91.csv` | 베타 | 한국은행 ECOS에서 CD(91일) 월평균 금리를 내려받는다 |
+| `articles_clean.csv` | 목표가 상향 | 빅카인즈 엑셀 → `python src/run_clean3.py` (`docs/news_README.md`) |
+
+`tables/last_trading_days.csv`는 `python src/make_trading_days.py`(pykrx)로 한 번 만든다. 외부 자료를 받지 못하면 드라이브의 `final_structured_data_v2.csv`(→ `processed/`)와 `tp_monthly.csv`(→ `raw/Structured/`)를 넣고 기본 실행(03b → 06)을 쓴다.
 
 ## 규칙
 
