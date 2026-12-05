@@ -6,7 +6,7 @@
 """
 import sys, numpy as np, pandas as pd
 from xgboost import XGBRegressor
-SRC = sys.argv[1]; LAB = sys.argv[2] if len(sys.argv) > 2 else SRC
+SRC = sys.argv[1]; LAB = sys.argv[2] if len(sys.argv) > 2 and not sys.argv[2].startswith("--") else "new"
 y = pd.read_parquet(SRC) if SRC.endswith(".parquet") else pd.read_csv(SRC, dtype={"Stock_Code": str})
 y["month"] = y.Month.astype(str).str[:7]; y["code"] = y.Stock_Code.astype(str).str.zfill(6)
 y = y[y.month <= "2021-11"].sort_values(["code", "month"]).reset_index(drop=True)
@@ -29,7 +29,11 @@ def idv(d):
         if ok.sum() >= 18:
             b = np.polyfit(mm[ok], aa[ok], 1); out[i] = np.std(aa[ok] - np.polyval(b, mm[ok]), ddof=2)
     return pd.Series(out, index=d.index)
-f["idvol"] = y.groupby("code", group_keys=False).apply(idv)
+f["idvol"] = y.groupby("code", group_keys=False).apply(idv, include_groups=False)
+if "--yewon" in sys.argv:   # 예원 파일에 이미 있는 열을 그대로 사용 (동결 문서: 최종 기준은 예원 02_features)
+    f["mom6"] = y.momentum_6_2; f["idvol"] = y.idiosyncratic_volatility_24m
+    if "shares_outstanding_growth_12m" in y: f["issue"] = np.log1p(y.shares_outstanding_growth_12m) if (y.shares_outstanding_growth_12m.dropna() > -1).all() else y.shares_outstanding_growth_12m
+    LAB += "_예원열"
 f = f[(f.ret.notna() | f.target.notna()) & (f.month >= "2001-01")]
 nw = pd.read_csv("/home/user/fdi-team04-1-/연습장/out/목표가상향_변수_합치기용.csv", dtype={"code": str})
 f = f.merge(nw[["month", "code", "news_missing", "tp_up"]], on=["month", "code"], how="left")
