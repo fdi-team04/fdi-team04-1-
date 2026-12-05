@@ -50,6 +50,15 @@ def load_provided_data_from_local() -> dict[str, pd.DataFrame]:
     }
 
 
+def load_provided_test_data_from_local() -> dict[str, pd.DataFrame]:
+
+    return {
+        file.stem: pd.read_csv(file, encoding="utf-8-sig")
+        for file in RAW.glob("*.csv")
+        if "test" in file.stem.lower()
+    }
+
+
 def load_long_data_from_local() -> pd.DataFrame:
 
     long_file = PROC / "panel.parquet"
@@ -59,9 +68,32 @@ def load_long_data_from_local() -> pd.DataFrame:
     return pd.read_parquet(long_file)
 
 
+def load_test_long_data_from_local() -> pd.DataFrame:
+
+    long_file = PROC / "test_panel.parquet"
+    if not long_file.exists():
+        raise FileNotFoundError(f"{long_file} does not exist. Please run the data processing pipeline first.")
+    
+    return pd.read_parquet(long_file)
+
+
 def check_output_exists() -> None:
     """01 단계의 출력 데이터 존재 여부를 확인한다."""
     output_file = PROC / "panel.parquet"
+
+    if not output_file.is_file():
+        raise FileNotFoundError(
+            f"[01_load_clean.py] Output 데이터가 존재하지 않습니다: {output_file}\n"
+            "데이터 처리를 완료해주세요."
+        )
+
+    print(f"[01_load_clean.py] Output 데이터 확인 완료: {output_file}")
+    print("[01_load_clean.py] 데이터 처리 과정 생략")
+
+
+def check_test_output_exists() -> None:
+    """01 단계의 출력 데이터 존재 여부를 확인한다."""
+    output_file = PROC / "test_panel.parquet"
 
     if not output_file.is_file():
         raise FileNotFoundError(
@@ -144,6 +176,25 @@ def rename_dict_keys(
         raise ValueError(f"지원하지 않는 데이터 종류입니다: {data_type}")
 
     rename_map = rename_maps[data_type]
+
+    return {
+        rename_map.get(key, key): value
+        for key, value in df_dict.items()
+    }
+
+
+def rename_dict_keys_for_test_data(
+    df_dict: dict[str, pd.DataFrame],
+) -> dict[str, pd.DataFrame]:
+
+    rename_map = {
+        "test_2022_2025__adjusted_monthly_return": "adjusted_monthly_return",
+        "test_2022_2025__company_name": "company_name",
+        "test_2022_2025__isin": "isin",
+        "test_2022_2025__raw_month_end_market_cap": "market_cap",
+        "test_2022_2025__raw_month_end_price": "end_price",
+        "test_2022_2025__raw_month_end_shares_outstanding": "shares_outstanding",
+    }
 
     return {
         rename_map.get(key, key): value
@@ -240,6 +291,9 @@ def check_duplicate_records(
     Output:
         중복 키에 해당하는 모든 행
     """
+    print(f"전체 데이터 행(Row) 개수: {df.shape[0]}")
+    print(f"전체 데이터 열(Column) 개수: {df.shape[1]}")
+
     key_columns = ["Month", "Stock_Code"]
     missing_columns = [column for column in key_columns if column not in df.columns]
     if missing_columns:
@@ -632,6 +686,34 @@ def eda_pipeline(warmup_train_long: pd.DataFrame) -> None:
     show_monthly_return_trend(warmup_train_long)
 
 
+def long_data_pipeline_for_test_data() -> pd.DataFrame:
+
+    provided_data = load_provided_test_data_from_local()
+    test_dict = rename_dict_keys_for_test_data(provided_data)
+    test_long = convert_to_long(test_dict)
+    
+    duplicate_records = check_duplicate_records(test_long)
+    if not duplicate_records.empty:
+        print(duplicate_records)
+
+    check_missing_values(test_long)
+
+    PROC.mkdir(parents=True, exist_ok=True)
+
+    test_long.to_parquet(
+        PROC / "test_panel.parquet",
+        index=False
+    )
+
+    test_long.to_csv(
+        PROC / "test_long.csv",
+        index=False,
+        encoding="utf-8-sig"
+    )
+
+    return test_long
+
+
 def main():
 
     # warmup_train_long = long_data_pipeline()
@@ -639,7 +721,10 @@ def main():
 
     # eda_pipeline(warmup_train_long)
 
-    check_output_exists()
+    long_data_pipeline_for_test_data()
+
+    # check_output_exists()
+    check_test_output_exists()
 
 
 if __name__ == "__main__":

@@ -59,18 +59,26 @@ def load_risk_free_rate_from_local() -> pd.DataFrame:
     return pd.read_csv(risk_free_file)
 
 
-def load_pbr_data_from_local() -> pd.DataFrame:
+def load_pbr_data_from_local(
+    file_path=PROC / "pbr_2022_2025.csv"
+) -> pd.DataFrame:
 
-    pbr_file = PROC / "pbr.csv"
-    if not pbr_file.exists():
-        raise FileNotFoundError(f"{pbr_file} does not exist. Please run the PBR data collection pipeline first.")
-    
-    return pd.read_csv(pbr_file)
+    file_path = Path(file_path)
+
+    if not file_path.exists():
+        raise FileNotFoundError(
+            f"{file_path} does not exist."
+        )
+
+    return pd.read_csv(
+        file_path,
+        dtype={"Stock_Code": "string"}
+    )
 
 
 def load_investor_data_from_local() -> pd.DataFrame:
 
-    investor_file = PROC / "monthly_investor_kospi_2000_2021.csv"
+    investor_file = PROC / "monthly_investor_kospi_2022_2025.csv"
     if not investor_file.exists():
         raise FileNotFoundError(f"{investor_file} does not exist. Please run the investor data collection pipeline first.")
     
@@ -82,7 +90,7 @@ def load_investor_data_from_local() -> pd.DataFrame:
 
 def load_trading_data_from_local() -> pd.DataFrame:
     
-    trading_file = PROC / "monthly_trading_2000_2021.csv"
+    trading_file = PROC / "monthly_trading_2022_2025.csv"
     if not trading_file.exists():
         raise FileNotFoundError(f"{trading_file} does not exist. Please run the trading data collection pipeline first.")
     
@@ -94,8 +102,8 @@ def load_trading_data_from_local() -> pd.DataFrame:
 
 def collect_pbr_bps(
     df,
-    start_year=2000,
-    end_year=2021,
+    start_year=2022,
+    end_year=2025,
     sleep_sec=1.0,
     max_consecutive_failures=1
 ):
@@ -1859,7 +1867,7 @@ def join_pbr(input_df: pd.DataFrame) -> pd.DataFrame:
 
 def join_trading_data(
     base_df: pd.DataFrame,
-    output_path=PROC / "final_structured_data_with_trading.csv"
+    output_path=PROC / "test_long_trading.csv"
 ) -> pd.DataFrame:
     """
     기존 정형 데이터셋에 월별 거래량 및 거래대금을 추가한다.
@@ -4584,7 +4592,7 @@ def investor_collect_join_pipeline(base_df: pd.DataFrame) -> pd.DataFrame:
     print(joined_df[check_cols].isna().mean() * 100)
 
     print(joined_df.head())
-    joined_df.to_csv(PROC / "final_structured_data_investor_revised2.csv",
+    joined_df.to_csv(PROC / "test_long_investor.csv",
                          index=False, encoding="utf-8-sig")
 
     return joined_df
@@ -4604,8 +4612,8 @@ def pbr_collect_pipeline(input_df: pd.DataFrame) -> pd.DataFrame:
 
     pbr_df = collect_pbr_bps(
         df=input_df,
-        start_year=2000,
-        end_year=2021,
+        start_year=2022,
+        end_year=2025,
         sleep_sec=1.0,
         max_consecutive_failures=1
     )
@@ -4637,7 +4645,7 @@ def trading_collect_join_pipeline():
     # )
 
     base_df = pd.read_csv(
-        PROC / "final_structured_data_investor_revised2.csv",
+        PROC / "test_long_investor.csv",
         dtype={"Stock_Code": "string"}
     )
 
@@ -4790,6 +4798,22 @@ def data_cleaning_pipeline(base_df: pd.DataFrame) -> pd.DataFrame:
     generate_quality_report(base_df)
 
 
+def test_data_join_pipeline():
+
+    base_df = pd.read_parquet(PROC / "test_long.parquet")
+    riskfree_df = load_risk_free_rate_from_local()
+    riskfree_joined_df = join_risk_free_rate(base_df, riskfree_df)
+    riskfree_joined_df.to_csv(PROC / "test_long_riskfree.csv",
+                              index=False, encoding="utf-8-sig")
+
+    pbr_joined_df = join_pbr(riskfree_joined_df)
+    pbr_joined_df.to_csv(PROC / "test_long_pbr.csv",
+                           index=False, encoding="utf-8-sig")
+
+    investor_collect_join_pipeline(pbr_joined_df)
+    trading_collect_join_pipeline()
+    
+
 def main():
 
     # base_df = pd.read_csv(
@@ -4809,7 +4833,9 @@ def main():
     # data_cleaning_pipeline(base_df)
 
     # save_features()
-    check_output_exists()
+    # check_output_exists()
+
+    test_data_join_pipeline()
 
 
 if __name__ == "__main__":
