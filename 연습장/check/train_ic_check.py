@@ -1,0 +1,51 @@
+"""예원 새 정형 파일로 train IC가 같은지 확인 (동결 전 점검). test 정보는 쓰지 않는다.
+쓰는 법: python train_ic_check.py <새 파일.csv|parquet> [라벨]
+ - 2021-11 이후 행은 읽자마자 버림 (2021-12 행의 정답 = 2022-01 수익률 = test)
+ - 변수 12개는 기존 판정 코드(step1_build_features_yw.py, feat_build_yw.py)와 같은 계산
+ - 확장 학습 2011–2021 (검증 월 2011-01 ~ 2021-11), XGBoost 동결 설정, seed 42
+"""
+import sys, numpy as np, pandas as pd
+from xgboost import XGBRegressor
+SRC = sys.argv[1]; LAB = sys.argv[2] if len(sys.argv) > 2 else SRC
+y = pd.read_parquet(SRC) if SRC.endswith(".parquet") else pd.read_csv(SRC, dtype={"Stock_Code": str})
+y["month"] = y.Month.astype(str).str[:7]; y["code"] = y.Stock_Code.astype(str).str.zfill(6)
+y = y[y.month <= "2021-11"].sort_values(["code", "month"]).reset_index(drop=True)
+print(LAB, "| 행", len(y), "종목", y.code.nunique(), "기간", y.month.min(), "~", y.month.max())
+print("열:", [c for c in y.columns if c not in ("Month", "Stock_Code")])
+f = pd.DataFrame({"month": y.month, "code": y.code, "ret": y.adjusted_monthly_return, "target": y.target,
+    "beta": y.market_beta_24m, "size": np.log(y.market_cap.where(y.market_cap > 0)), "bm": 1 / y.PBR.where(y.PBR > 0),
+    "rev": y.adjusted_monthly_return, "mom": y.momentum_12_2, "ivol": y.volatility_12m,
+    "issue": np.log(y.shares_outstanding / y.groupby("code").shares_outstanding.shift(12)),
+    "retail_nb": y.retail_to_mcap, "foreign_nb": y.foreign_to_mcap})
+lr = np.log1p(y.adjusted_monthly_return.clip(lower=-0.99))
+f["mom6"] = lr.groupby(y.code).transform(lambda x: x.shift(1).rolling(5, min_periods=4).sum())
+y["w"] = y.groupby("code").market_cap.shift(1)
+mkt = y.dropna(subset=["adjusted_monthly_return", "w"]).groupby("month").apply(lambda d: np.average(d.adjusted_monthly_return, weights=d.w), include_groups=False)
+y["mkt"] = y.month.map(mkt)
+def idv(d):
+    out = np.full(len(d), np.nan); a = d.adjusted_monthly_return.values; m = d.mkt.values
+    for i in range(len(d)):
+        lo = max(0, i - 23); aa, mm = a[lo:i + 1], m[lo:i + 1]; ok = ~np.isnan(aa) & ~np.isnan(mm)
+        if ok.sum() >= 18:
+            b = np.polyfit(mm[ok], aa[ok], 1); out[i] = np.std(aa[ok] - np.polyval(b, mm[ok]), ddof=2)
+    return pd.Series(out, index=d.index)
+f["idvol"] = y.groupby("code", group_keys=False).apply(idv)
+f = f[(f.ret.notna() | f.target.notna()) & (f.month >= "2001-01")]
+nw = pd.read_csv("/home/user/fdi-team04-1-/연습장/out/목표가상향_변수_합치기용.csv", dtype={"code": str})
+f = f.merge(nw[["month", "code", "news_missing", "tp_up"]], on=["month", "code"], how="left")
+f["news_missing"] = f.news_missing.fillna(1); f["tp_up"] = f.tp_up.fillna(0)
+ALL = ["beta", "size", "bm", "rev", "mom", "ivol", "issue", "retail_nb", "foreign_nb", "idvol", "mom6"]
+for c in ALL: f[c + "_r"] = f.groupby("month")[c].rank(pct=True).fillna(0.5)
+for c in ("beta", "bm", "mom", "ivol", "issue"): f[c + "_m"] = f[c].isna().astype(float)
+f["y"] = f.groupby("month").target.rank(pct=True)
+F12 = [c + "_r" for c in ALL] + [c + "_m" for c in ("beta", "bm", "mom", "ivol", "issue")] + ["tp_up", "news_missing"]
+XGB = dict(n_estimators=300, max_depth=4, learning_rate=0.05, subsample=0.8, random_state=42, tree_method="hist", n_jobs=-1)
+out = []
+for Y in range(2011, 2022):
+    tr = f[(f.month <= f"{Y-1}-11") & f.y.notna()]; te = f[(f.month >= f"{Y}-01") & (f.month <= f"{Y}-12") & f.target.notna()]
+    out.append(te[["month", "target"]].assign(s=XGBRegressor(**XGB).fit(tr[F12], tr.y).predict(te[F12])))
+p = pd.concat(out); ic = p.groupby("month").apply(lambda x: x.s.rank().corr(x.target.rank()), include_groups=False)
+yr = ic.groupby(ic.index.str[:4]).mean()
+print(f"평균 IC {ic.mean():.4f} | t {ic.mean()/ic.std()*np.sqrt(len(ic)):.2f} | {len(ic)}개월 | 학습 행 {int(f.y.notna().sum())}")
+print("연도별:", " ".join(f"{k}:{v:.3f}" for k, v in yr.items()))
+ic.to_csv(f"ic_{LAB}.csv")
