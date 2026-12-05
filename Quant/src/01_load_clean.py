@@ -718,12 +718,10 @@ def main():
 
     # warmup_train_long = long_data_pipeline()
     # warmup_train_long = load_long_data_from_local()
-
     # eda_pipeline(warmup_train_long)
-
-    long_data_pipeline_for_test_data()
-
     # check_output_exists()
+
+    # long_data_pipeline_for_test_data()
     check_test_output_exists()
 
 
