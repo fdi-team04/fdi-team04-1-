@@ -1,16 +1,16 @@
 # 뉴스 변수(tp_up) 만들기 안내
 
 기사 → 종목·월별 변수(`tp_up`) → 정형 데이터와 합치기까지의 순서와 파일을 적은 문서다.
-`⚠ 확인 필요`가 붙은 곳은 담당자 확인 후 고친다 (작성: 아영, 2026-11-28 초안, 11/29 tp_up 코드 안내 반영, 12/3 수집·재현율 내용 갱신).
+`⚠ 확인 필요`가 붙은 곳은 담당자 확인 후 고친다 (작성: 아영, 2026-11-28 초안, 11/29 tp_up 코드 안내 반영, 12/3 수집·재현율 내용 갱신, 12/6 코드 경로를 `Quant/src/news/`·`Quant/tables/`로 갱신).
 
 ## 1. 한눈에 보기
 
 | 단계 | 하는 일 | 코드·문서 | 담당 |
 |---|---|---|---|
 | 1 | 빅카인즈에서 기사 엑셀 수집 | 빅카인즈 매크로 | 이안 |
-| 2 | 기사 정리: 제목에 회사 이름이 있는 기사만 종목에 붙이고 중복 제거 | `Quant/src/run_clean3.py`, `Quant/src/03_text_features.py` | 아영 |
-| 3 | 종목·월별 "목표가 상향" 변수 `tp_up` 만들기 | `연습장/news/영섭_테마스크리닝.py`, `영섭_목표가변수만들기.py` | 영섭 |
-| 4 | 정형 데이터와 합치기 (월·종목코드 기준 왼쪽 결합) | `Quant/src/01_load_clean.py`, `02_features.py` | 예원 |
+| 2 | 기사 정리: 제목에 회사 이름이 있는 기사만 종목에 붙이고 중복 제거 | `Quant/src/news/run_clean3.py`, `Quant/src/news/news_clean.py` | 아영 |
+| 3 | 종목·월별 "목표가 상향" 변수 `tp_up` 만들기 | `Quant/src/news/영섭_테마스크리닝.py`, `영섭_목표가변수만들기.py` (2022 이후: `영섭_목표가변수_2022이후.py`) → 결과 표는 `Quant/tables/` | 영섭 |
+| 4 | 정형 데이터와 합치기 (월·종목코드 기준 왼쪽 결합) | `Quant/src/03_join_news.py` (정형은 `02_features.py` 출력) | 예원·이안 |
 | 5 | 모델 학습·평가 | `Quant/src/04_model.py`, `05_evaluate.py` | 이안 |
 
 결측 처리 기준은 `docs/news_missing_rule.md`에 있다.
@@ -20,7 +20,7 @@
 | 자료 | 위치 | 비고 |
 |---|---|---|
 | 기사 엑셀 3,076개 (경제지 5곳, 빅카인즈) | 팀 드라이브 `비정형 데이터 (빅카인즈)` | 수집일 2026-10-15. 기사 원문이 들어 있어 **깃에 올리지 않는다** |
-| 회사 목록 `company_list.csv` | `run_clean3.py`와 같은 폴더 | 종목코드, 회사명(옛 이름 포함), 이름을 쓴 기간 `first_month`·`last_month` 4열 |
+| 회사 목록 `company_list.csv` | `Quant/tables/company_list.csv` (12/4 최종본, git에 있음) | 종목코드, 회사명(옛 이름 포함), 상장 기간 `first_month`·`last_month`, 이름을 쓴 기간 `name_first`·`name_last` 6열 |
 | 정형 데이터 | 팀 드라이브 `정형 데이터`, `최종 데이터` | 예원 정리. 기간은 warmup 2000 / train 2001~2021 / test 2022~2025 |
 | DART 재무제표 | 팀 드라이브 `외부데이터/DART/dart_finstate.csv` | 975종목 × 2015~2021 사업연도. 12월 결산은 다음 해 4월부터 사용 |
 
@@ -29,10 +29,10 @@
 ### 3-1. 기사 정리 (run_clean3.py)
 
 ```
-python Quant/src/run_clean3.py <기사 엑셀 폴더> <출력 폴더>
+python Quant/src/news/run_clean3.py <기사 엑셀 폴더> <출력 폴더>
 ```
 
-- 입력: 기사 엑셀 폴더, 같은 폴더의 `company_list.csv`, `03_text_features.py`
+- 입력: 기사 엑셀 폴더, `Quant/tables/company_list.csv`(다른 목록은 환경변수 `COMPANY_LIST=경로`), 같은 폴더의 `news_clean.py`
 - 출력 (출력 폴더):
   - `deduped_names.pkl` (중간 저장. 회사 목록의 기간만 고쳤다면 이 파일을 읽어 빨리 끝난다. 새 이름을 넣었다면 지우고 다시 돌린다)
   - `articles_clean.csv` (정리된 기사, 월 배정 포함)
@@ -47,7 +47,7 @@ python Quant/src/run_clean3.py <기사 엑셀 폴더> <출력 폴더>
 - 결과(참고): 제목에 회사 이름이 있는 기사 약 162만 건 → 보정 후 1,291,011건 (477종목)
 - 필요 패키지: `Quant/requirements.txt` (엑셀 읽기를 빠르게 하려면 `python-calamine` 추가)
 
-### 3-2. tp_up 만들기 (영섭 코드, 깃 `연습장/news/`)
+### 3-2. tp_up 만들기 (영섭 코드, `Quant/src/news/`)
 
 두 단계로 돌린다. (영섭님 안내 11/29, 기존 파일과 똑같이 나오는 것 확인함)
 

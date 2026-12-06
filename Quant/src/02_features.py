@@ -3744,8 +3744,8 @@ def calculate_target(
 ) -> pd.DataFrame:
     """Create target = next-month adjusted return r[i,t+1], by code.
 
-    The column name must be exactly `target`: 03_text_features drops only that name
-    from the model inputs, so any other name would leak next-month returns into the features.
+    The column name must be exactly `target`: 04_model reads the label by that name
+    and never uses it as a model input.
     """
     result = df.copy()
     result["_target_month_sort"] = pd.to_datetime(
