@@ -3,8 +3,9 @@
 입력  data/processed/features.parquet
       data/processed/목표가상향_변수_합치기용.csv
 출력  data/processed/model_input_raw.parquet
+      data/processed/model_input_raw.csv
 
-뉴스 변수는 fdi_join_news.ipynb의 결측치 처리 규칙을 따른다.
+뉴스 변수는 fdi_join_news.ipynb의 결측치 처리 규칙을 따른다.G
 """
 
 from pathlib import Path
@@ -101,13 +102,37 @@ def merge_structured_news(structured: pd.DataFrame, news: pd.DataFrame) -> pd.Da
 
 
 def fill_news_missing_values(df: pd.DataFrame) -> pd.DataFrame:
-    """뉴스 변수만 지정된 값으로 대체하고 정형 변수와 target은 유지한다."""
-    missing = [col for col in NEWS_FILL_VALUES if col not in df.columns]
+    """뉴스 변수만 결측 처리하고 정형 변수와 target은 유지한다."""
+
+    news_cols = list(NEWS_FILL_VALUES)
+
+    missing = [col for col in news_cols if col not in df.columns]
+
     if missing:
         raise ValueError(f"필수 뉴스 변수가 없습니다: {missing}")
-    result = df.copy().fillna(value=NEWS_FILL_VALUES)
-    print("[fill_news_missing_values] 처리 후 뉴스 변수별 결측치 수:")
-    print(result[list(NEWS_FILL_VALUES)].isna().sum())
+
+    result = df.copy()
+
+    # 뉴스 변수를 명시적으로 숫자형으로 변환
+    for col in news_cols:
+        result[col] = pd.to_numeric(
+            result[col],
+            errors="raise"
+        )
+
+    print("\n[결측치 처리 전]")
+    print(result[news_cols].isna().sum())
+
+    # 뉴스 변수별 결측치 처리
+    result = result.fillna(value=NEWS_FILL_VALUES)
+
+    print("\n[결측치 처리 후]")
+    print(result[news_cols].isna().sum())
+
+    # 결측치가 남아 있다면 실행 중단
+    if result[news_cols].isna().any().any():
+        raise ValueError("뉴스 변수에 결측치가 남아 있습니다.")
+
     return result
 
 
@@ -129,6 +154,9 @@ def main() -> None:
     output_file = proc / "model_input_raw.parquet"
     result.to_parquet(output_file, index=False)
     print(f"[join_news.py] 출력 데이터 저장 완료: {output_file}")
+    output_csv_file = proc / "model_input_raw.csv"
+    result.to_csv(output_csv_file, index=False, encoding="utf-8")
+    print(f"[join_news.py] CSV 데이터 저장 완료: {output_csv_file}")
     print(f"[join_news.py] 데이터 크기: {result.shape}")
 
 

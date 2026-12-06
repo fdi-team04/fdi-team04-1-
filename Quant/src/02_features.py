@@ -64,513 +64,18 @@ def load_risk_free_rate_from_local() -> pd.DataFrame:
     return pd.read_csv(risk_free_file)
 
 
-def collect_pbr_bps(df, start_year=2000, end_year=2021):
-    """
-    기존 DataFrame의 Stock_Code에서 고유 종목 코드를 추출하고,
-    매월 마지막에서 두 번째 한국 거래일의 PBR, BPS를 수집한다.
-
-    Parameters
-    ----------
-    df : pd.DataFrame
-        'Month', 'Stock_Code' 컬럼을 포함하는 기존 데이터셋
-    start_year : int
-        수집 시작 연도 (기본값: 2000)
-    end_year : int
-        수집 종료 연도 (기본값: 2021)
-
-    Returns
-    -------
-    pd.DataFrame
-        Month, Stock_Code, PBR, BPS
-    """
-
-    # 1. 중복 없는 종목 코드 추출
-    tickers = set(
-        df["Stock_Code"]
-        .dropna()
-        .astype(str)
-        .str.replace(r"\.0$", "", regex=True)
-        .str.zfill(6)
-        .unique()
-    )
-
-    print(f"수집 대상 종목 수: {len(tickers)}")
-
-    # 2. 수집 대상 월 생성
-    months = pd.period_range(
-        start=f"{start_year}-01",
-        end=f"{end_year}-12",
-        freq="M"
-    )
-
-    results = []
-    failed_months = []
-
-    # 3. 월별 PBR, BPS 수집
-    _require_krx_credentials()
-    from pykrx import stock
-    for month in tqdm(months, desc="PBR/BPS 수집"):
-
-        try:
-            # 해당 월의 한국 거래일 목록
-            business_days = stock.get_previous_business_days(
-                year=month.year,
-                month=month.month
-            )
-
-            if len(business_days) < 2:
-                failed_months.append(str(month))
-                continue
-
-            # 마지막에서 두 번째 거래일
-            target_date = pd.Timestamp(
-                business_days[-2]
-            ).strftime("%Y%m%d")
-
-            # 전체 시장의 재무지표 일괄 조회
-            data = stock.get_market_fundamental_by_ticker(
-                date=target_date,
-                market="ALL"
-            )
-
-            if data.empty:
-                failed_months.append(str(month))
-                continue
-
-            # 4. 기존 데이터셋의 종목만 필터링
-            data.index = data.index.astype(str).str.zfill(6)
-
-            data = data[
-                data.index.isin(tickers)
-            ][["PBR", "BPS"]].copy()
-
-            # 5. Month, Stock_Code 컬럼 추가
-            data.index.name = "Stock_Code"
-            data = data.reset_index()
-
-            data["Month"] = str(month)
-
-            results.append(data)
-
-        except Exception as e:
-            print(f"[ERROR] {month}: {e}")
-            failed_months.append(str(month))
-
-        time.sleep(0.5)
-
-    # 6. 결과 통합
-    if not results:
-        print("수집된 데이터가 없습니다.")
-        return pd.DataFrame(
-            columns=["Month", "Stock_Code", "PBR", "BPS"]
-        )
-
-    result_df = pd.concat(results, ignore_index=True)
-
-    result_df = result_df[
-        ["Month", "Stock_Code", "PBR", "BPS"]
-    ]
-
-    result_df = (
-        result_df
-        .drop_duplicates(subset=["Month", "Stock_Code"])
-        .sort_values(["Month", "Stock_Code"])
-        .reset_index(drop=True)
-    )
-
-    # 7. 수집 결과 출력
-    print("\n===== 수집 완료 =====")
-    print(f"수집된 행 수: {len(result_df):,}")
-    print(f"수집된 종목 수: {result_df['Stock_Code'].nunique()}")
-    print(f"실패한 월 수: {len(failed_months)}")
-
-    if failed_months:
-        print("실패한 월:", failed_months)
-
-    return result_df
-
-
-def collect_monthly_investor_data(
-    ticker_df,
-    start_date="20000101",
-    end_date="20211231",
-    ticker_col="Stock_Code",
-    sleep_sec=1.0,
-    progress_every=50
-):
-    """
-    기존 종목 데이터프레임을 입력받아 개별 종목의
-    개인 및 외국인 월별 순매수 거래대금을 수집한다.
-
-    매월 첫 거래일부터 마지막에서 두 번째 거래일까지의
-    일별 순매수 거래대금을 합산한다.
-
-    거래일 기준일 계산에는 exchange_calendars의
-    한국거래소(XKRX) 캘린더를 사용한다.
-
-    Parameters
-    ----------
-    ticker_df : pandas.DataFrame
-        종목 목록이 들어 있는 데이터프레임.
-    start_date : str
-        조회 시작일 (YYYYMMDD).
-    end_date : str
-        조회 종료일 (YYYYMMDD).
-    ticker_col : str
-        종목코드가 들어 있는 컬럼명.
-    sleep_sec : float
-        종목별 조회 사이 대기 시간(초).
-    progress_every : int
-        진행 상황을 출력할 간격.
-
-    Returns
-    -------
-    monthly_df : pandas.DataFrame
-        month, ticker, 개인, 외국인 컬럼을 가진 월별 데이터.
-    failed_df : pandas.DataFrame
-        조회 실패 또는 빈 결과가 발생한 종목과 오류 내용.
-    """
-
-    import pandas as pd
-    import exchange_calendars as xcals
-    import time
-    import re
-    from tqdm.auto import tqdm
-
-    # --------------------------------------------------
-    # 1. 입력값 검사 및 종목코드 목록 생성
-    # --------------------------------------------------
-
-    if not isinstance(ticker_df, pd.DataFrame):
-        raise TypeError(
-            "ticker_df는 pandas DataFrame이어야 합니다."
-        )
-
-    if ticker_col not in ticker_df.columns:
-        raise ValueError(
-            f"'{ticker_col}' 컬럼이 존재하지 않습니다."
-        )
-
-    start = pd.to_datetime(start_date, format="%Y%m%d")
-    end = pd.to_datetime(end_date, format="%Y%m%d")
-
-    if start > end:
-        raise ValueError(
-            "start_date는 end_date보다 늦을 수 없습니다."
-        )
-
-    def normalize_ticker(value):
-        """종목코드를 6자리 문자열로 변환한다."""
-
-        if pd.isna(value):
-            return None
-
-        ticker = str(value).strip()
-
-        # A005930 형식 처리
-        if ticker.startswith("A") and ticker[1:].isdigit():
-            ticker = ticker[1:]
-
-        # 5930.0 형식 처리
-        if re.fullmatch(r"\d+\.0", ticker):
-            ticker = ticker[:-2]
-
-        if ticker.isdigit():
-            return ticker.zfill(6)
-
-        return ticker if ticker else None
-
-    tickers = (
-        ticker_df[ticker_col]
-        .apply(normalize_ticker)
-        .dropna()
-        .drop_duplicates()
-        .tolist()
-    )
-
-    if not tickers:
-        raise ValueError("유효한 종목코드가 없습니다.")
-
-    print(f"총 조회 대상 종목 수: {len(tickers):,}")
-    print(f"조회 기간: {start_date} ~ {end_date}")
-
-    monthly_results = []
-    failed_results = []
-
-    _require_krx_credentials()
-
-    try:
-        from pykrx import stock
-
-    except Exception as e:
-        failed_results.extend(
-            {
-                "ticker": ticker,
-                "error": f"pykrx 초기화 실패: {e!r}"
-            }
-            for ticker in tickers
-        )
-
-        monthly_df = pd.DataFrame(
-            columns=["month", "ticker", "개인", "외국인"]
-        )
-
-        failed_df = pd.DataFrame(
-            failed_results,
-            columns=["ticker", "error"]
-        )
-
-        return monthly_df, failed_df
-
-    # --------------------------------------------------
-    # 2. 월별 마지막에서 두 번째 거래일 계산
-    #    exchange_calendars 사용
-    # --------------------------------------------------
-
-    months = pd.period_range(
-        start=start.to_period("M"),
-        end=end.to_period("M"),
-        freq="M"
-    )
-
-    # 한국거래소 거래일 캘린더 생성
-    # 조회 범위의 양쪽에 여유 기간을 추가
-    calendar = xcals.get_calendar(
-        "XKRX",
-        start=months[0].start_time - pd.Timedelta(days=31),
-        end=months[-1].end_time.normalize()
-            + pd.Timedelta(days=31)
-    )
-
-    cutoff_dates = {}
-
-    for month in tqdm(months, desc="월별 거래일 기준일 계산"):
-
-        try:
-            # 해당 월의 실제 거래일 목록 조회
-            business_days = calendar.sessions_in_range(
-                month.start_time,
-                month.end_time.normalize()
-            )
-
-            # 날짜 인덱스 정규화 및 시간대 제거
-            business_days = (
-                pd.DatetimeIndex(business_days)
-                .tz_localize(None)
-                .normalize()
-                .dropna()
-                .unique()
-                .sort_values()
-            )
-
-            # 해당 월에 속하는 거래일만 유지
-            business_days = business_days[
-                business_days.to_period("M") == month
-            ]
-
-            if len(business_days) < 2:
-                raise ValueError(
-                    f"{month}: 거래일이 2일 미만입니다."
-                )
-
-            # 마지막에서 두 번째 거래일
-            cutoff_dates[month] = business_days[-2]
-
-        except Exception as e:
-            raise RuntimeError(
-                f"{month} 거래일 기준일 계산 실패: {e}"
-            ) from e
-
-    print(f"월별 기준일 생성 완료: {len(cutoff_dates):,}개월")
-
-    # --------------------------------------------------
-    # 3. 종목별 일별 순매수 데이터 조회
-    # --------------------------------------------------
-
-    progress = tqdm(
-        total=len(tickers),
-        desc="투자자 데이터 수집",
-        unit="종목"
-    )
-
-    for i, ticker in enumerate(tickers, start=1):
-
-        progress.set_postfix_str(f"현재 종목: {ticker}")
-
-        try:
-            # 종목당 전체 기간을 한 번에 조회
-            daily_df = stock.get_market_trading_value_by_date(
-                fromdate=start_date,
-                todate=end_date,
-                ticker=ticker,
-                on="순매수",
-                detail=True,
-                freq="d"
-            )
-
-            if daily_df is None or daily_df.empty:
-                failed_results.append({
-                    "ticker": ticker,
-                    "error": "조회 결과 없음"
-                })
-                continue
-
-            # 개인과 외국인 컬럼 확인
-            required_cols = ["개인", "외국인"]
-
-            if not all(
-                col in daily_df.columns
-                for col in required_cols
-            ):
-                failed_results.append({
-                    "ticker": ticker,
-                    "error": (
-                        f"필요한 컬럼 누락: "
-                        f"{daily_df.columns.tolist()}"
-                    )
-                })
-                continue
-
-            # 개인과 외국인 데이터만 사용
-            daily_df = daily_df[required_cols].copy()
-
-            # 날짜 인덱스 변환
-            daily_df.index = pd.to_datetime(
-                daily_df.index,
-                errors="raise"
-            ).normalize()
-
-            # 숫자형 변환
-            daily_df = daily_df.apply(
-                pd.to_numeric,
-                errors="coerce"
-            )
-
-            # ------------------------------------------
-            # 4. 매월 마지막에서 두 번째 거래일까지 유지
-            # ------------------------------------------
-
-            # 각 일별 관측치가 속하는 월
-            daily_months = daily_df.index.to_period("M")
-
-            # 각 관측치에 해당 월의 기준일 매핑
-            daily_cutoffs = pd.DatetimeIndex(
-                daily_months.map(cutoff_dates)
-            )
-
-            # 기준일이 존재하는지 확인
-            if daily_cutoffs.isna().any():
-                raise ValueError(
-                    "일부 관측치의 월별 거래일 기준일이 없습니다."
-                )
-
-            # 마지막에서 두 번째 거래일까지만 유지
-            daily_df = daily_df[
-                (daily_df.index >= start)
-                & (daily_df.index <= end)
-                & (daily_df.index <= daily_cutoffs)
-            ].copy()
-
-            if daily_df.empty:
-                failed_results.append({
-                    "ticker": ticker,
-                    "error": "거래일 기준 필터링 후 데이터 없음"
-                })
-                continue
-
-            # ------------------------------------------
-            # 5. 월별 순매수 거래대금 합계 계산
-            # ------------------------------------------
-
-            monthly = (
-                daily_df
-                .groupby(daily_df.index.to_period("M"))
-                .sum(min_count=1)
-            )
-
-            monthly.index.name = "month"
-            monthly = monthly.reset_index()
-
-            # YYYY-MM 문자열로 변환
-            monthly["month"] = monthly["month"].astype(str)
-
-            # 종목코드 추가
-            monthly["ticker"] = ticker
-
-            # 컬럼 순서 정리
-            monthly = monthly[
-                ["month", "ticker", "개인", "외국인"]
-            ]
-
-            monthly_results.append(monthly)
-
-        except Exception as e:
-            failed_results.append({
-                "ticker": ticker,
-                "error": repr(e)
-            })
-
-        finally:
-            # 요청 간 대기
-            if sleep_sec > 0:
-                time.sleep(sleep_sec)
-
-            progress.update(1)
-
-            if (
-                progress_every > 0
-                and i % progress_every == 0
-            ) or i == len(tickers):
-
-                progress.set_postfix(
-                    성공=len(monthly_results),
-                    실패=len(failed_results),
-                    현재_종목=ticker
-                )
-
-    progress.close()
-
-    # --------------------------------------------------
-    # 6. 최종 데이터프레임 생성
-    # --------------------------------------------------
-
-    if monthly_results:
-        monthly_df = pd.concat(
-            monthly_results,
-            ignore_index=True
-        )
-
-        monthly_df = (
-            monthly_df
-            .sort_values(["month", "ticker"])
-            .reset_index(drop=True)
-        )
-
-    else:
-        monthly_df = pd.DataFrame(
-            columns=["month", "ticker", "개인", "외국인"]
-        )
-
-    failed_df = pd.DataFrame(
-        failed_results,
-        columns=["ticker", "error"]
-    )
-
-    # --------------------------------------------------
-    # 7. 수집 결과 출력
-    # --------------------------------------------------
-
-    print("\n===== 수집 완료 =====")
-    print(f"성공 종목 수: {len(monthly_results):,}")
-    print(f"실패 종목 수: {len(failed_df):,}")
-    print(f"최종 데이터 행 수: {len(monthly_df):,}")
-
-    return monthly_df, failed_df
+def load_pbr_data_from_local() -> pd.DataFrame:
+
+    pbr_file = PROC / "pbr.csv"
+    if not pbr_file.exists():
+        raise FileNotFoundError(f"{pbr_file} does not exist. Please run the PBR data collection pipeline first.")
+    
+    return pd.read_csv(pbr_file)
 
 
 def load_investor_data_from_local() -> pd.DataFrame:
 
-    investor_file = PROC / "investor_revised.csv"
+    investor_file = PROC / "monthly_investor_kospi_2000_2021.csv"
     if not investor_file.exists():
         raise FileNotFoundError(f"{investor_file} does not exist. Please run the investor data collection pipeline first.")
     
@@ -580,13 +85,862 @@ def load_investor_data_from_local() -> pd.DataFrame:
     )
 
 
-def load_pbr_data_from_local() -> pd.DataFrame:
-
-    pbr_file = PROC / "pbr.csv"
-    if not pbr_file.exists():
-        raise FileNotFoundError(f"{pbr_file} does not exist. Please run the PBR data collection pipeline first.")
+def load_trading_data_from_local() -> pd.DataFrame:
     
-    return pd.read_csv(pbr_file)
+    trading_file = PROC / "monthly_trading_2000_2021.csv"
+    if not trading_file.exists():
+        raise FileNotFoundError(f"{trading_file} does not exist. Please run the trading data collection pipeline first.")
+    
+    return pd.read_csv(
+        trading_file,
+        dtype={"Stock_Code": "string"}
+    )
+
+
+def collect_pbr_bps(
+    df,
+    start_year=2000,
+    end_year=2021,
+    sleep_sec=1.0,
+    max_consecutive_failures=1
+):
+    """
+    기존 DataFrame의 Stock_Code에서 고유 종목 코드를 추출하고,
+    매월 마지막에서 두 번째 한국 거래일의 PBR, BPS를 수집한다.
+
+    거래일 계산에는 exchange_calendars의
+    한국거래소(XKRX) 캘린더를 사용한다.
+
+    Parameters
+    ----------
+    df : pd.DataFrame
+        Stock_Code 컬럼을 포함하는 기존 데이터셋
+    start_year : int
+        수집 시작 연도 (기본값: 2000)
+    end_year : int
+        수집 종료 연도 (기본값: 2021)
+    sleep_sec : float
+        API 요청 간 대기 시간(초)
+    max_consecutive_failures : int
+        수집 중단 기준이 되는 연속 실패 횟수
+
+    Returns
+    -------
+    pd.DataFrame
+        Month, Stock_Code, PBR, BPS
+    """
+
+    import pandas as pd
+    import exchange_calendars as xcals
+    import time
+    from tqdm.auto import tqdm
+
+    # ==================================================
+    # 1. 입력값 검증 및 종목코드 추출
+    # ==================================================
+
+    if start_year > end_year:
+        raise ValueError(
+            "시작 연도가 종료 연도보다 큽니다."
+        )
+
+    if sleep_sec < 0 or max_consecutive_failures < 1:
+        raise ValueError(
+            "대기 시간 및 실패 허용 횟수를 확인하세요."
+        )
+
+    if "Stock_Code" not in df.columns:
+        raise ValueError(
+            "Stock_Code 컬럼이 없습니다."
+        )
+
+    # 중복 없는 종목코드 추출
+    tickers = set(
+        df["Stock_Code"]
+        .dropna()
+        .astype(str)
+        .str.replace(r"\.0$", "", regex=True)
+        .str.zfill(6)
+        .unique()
+    )
+
+    if not tickers:
+        raise ValueError(
+            "수집 대상 종목이 없습니다."
+        )
+
+    print(f"수집 대상 종목 수: {len(tickers):,}")
+
+    # ==================================================
+    # 2. 수집 대상 월 및 거래일 캘린더 생성
+    # ==================================================
+
+    months = pd.period_range(
+        start=f"{start_year}-01",
+        end=f"{end_year}-12",
+        freq="M"
+    )
+
+    # 한국거래소 거래일 캘린더 생성
+    # 조회 범위의 양쪽에 여유 기간 추가
+    calendar = xcals.get_calendar(
+        "XKRX",
+        start=months[0].start_time
+            - pd.Timedelta(days=31),
+        end=months[-1].end_time.normalize()
+            + pd.Timedelta(days=31)
+    )
+
+    results = []
+    failed_months = []
+
+    consecutive_failures = 0
+
+    # 기존 KRX 인증 설정 사용
+    _require_krx_credentials()
+
+    from pykrx import stock
+
+    print(f"수집 기간: {start_year} ~ {end_year}")
+    print(f"수집 대상 개월 수: {len(months):,}")
+
+    # ==================================================
+    # 3. 월별 PBR/BPS 수집
+    # ==================================================
+
+    progress = tqdm(
+        months,
+        desc="PBR/BPS 수집",
+        unit="월"
+    )
+
+    for month in progress:
+
+        try:
+
+            # ------------------------------------------
+            # 3-1. 해당 월의 거래일 계산
+            # ------------------------------------------
+
+            business_days = calendar.sessions_in_range(
+                month.start_time,
+                month.end_time.normalize()
+            )
+
+            if len(business_days) < 2:
+                raise ValueError(
+                    "거래일이 2일 미만입니다."
+                )
+
+            # 마지막에서 두 번째 거래일
+            target_date = business_days[-2].strftime(
+                "%Y%m%d"
+            )
+
+            # ------------------------------------------
+            # 3-2. 전체 시장 재무지표 일괄 조회
+            # ------------------------------------------
+
+            data = stock.get_market_fundamental_by_ticker(
+                date=target_date,
+                market="ALL"
+            )
+
+            # 조회 결과 검증
+            if data is None or data.empty:
+                raise ValueError(
+                    "KRX 조회 결과가 비어 있습니다."
+                )
+
+            required_cols = ["PBR", "BPS"]
+
+            if not all(
+                col in data.columns
+                for col in required_cols
+            ):
+                raise ValueError(
+                    f"필수 컬럼 누락: "
+                    f"{data.columns.tolist()}"
+                )
+
+            # ------------------------------------------
+            # 3-3. 기존 데이터셋의 종목만 필터링
+            # ------------------------------------------
+
+            data.index = (
+                data.index.astype(str).str.zfill(6)
+            )
+
+            data = data.loc[
+                data.index.isin(tickers),
+                required_cols
+            ].copy()
+
+            if data.empty:
+                raise ValueError(
+                    "종목 필터링 후 데이터가 없습니다."
+                )
+
+            # ------------------------------------------
+            # 3-4. Month, Stock_Code 컬럼 추가
+            # ------------------------------------------
+
+            data.index.name = "Stock_Code"
+
+            data = data.reset_index()
+
+            # YYYY-MM 문자열 형식 유지
+            data["Month"] = str(month)
+
+            # 월별 수집 결과 저장
+            results.append(data)
+
+            # 조회 성공 시 연속 실패 횟수 초기화
+            consecutive_failures = 0
+
+        except Exception as e:
+
+            print(f"\n[ERROR] {month}: {e!r}")
+
+            failed_months.append(str(month))
+
+            consecutive_failures += 1
+
+            # ------------------------------------------
+            # 3-5. 접근 제한 및 인증 오류 처리
+            # ------------------------------------------
+
+            error_message = str(e).lower()
+
+            if any(
+                keyword in error_message
+                for keyword in [
+                    "429",
+                    "403",
+                    "401",
+                    "too many requests",
+                    "forbidden",
+                    "unauthorized",
+                    "접근 제한",
+                    "이용 정지",
+                    "인증 오류"
+                ]
+            ):
+                print(
+                    "\n접근 제한 또는 인증 오류: "
+                    "수집을 중단합니다."
+                )
+
+                break
+
+            # 반복적인 조회 실패 시 수집 중단
+            if (
+                consecutive_failures
+                >= max_consecutive_failures
+            ):
+                print(
+                    f"\n연속 {consecutive_failures}회 "
+                    "조회 실패. 수집을 중단합니다."
+                )
+
+                break
+
+        finally:
+
+            # API 요청 간 대기
+            if sleep_sec > 0:
+                time.sleep(sleep_sec)
+
+        # 진행 상황 출력
+        progress.set_postfix(
+            success=len(results),
+            failed=len(failed_months)
+        )
+
+    progress.close()
+
+    # ==================================================
+    # 4. 월별 수집 결과 통합
+    # ==================================================
+
+    output_cols = [
+        "Month",
+        "Stock_Code",
+        "PBR",
+        "BPS"
+    ]
+
+    if not results:
+
+        print("수집된 데이터가 없습니다.")
+
+        return pd.DataFrame(
+            columns=output_cols
+        )
+
+    result_df = pd.concat(
+        results,
+        ignore_index=True
+    )
+
+    # 컬럼 순서 정리 및 중복 제거
+    result_df = (
+        result_df[output_cols]
+        .drop_duplicates(
+            subset=["Month", "Stock_Code"]
+        )
+        .sort_values(
+            ["Month", "Stock_Code"]
+        )
+        .reset_index(drop=True)
+    )
+
+    # ==================================================
+    # 5. 수집 결과 출력
+    # ==================================================
+
+    print("\n========== 수집 완료 ==========")
+
+    print(f"전체 대상 월 수: {len(months):,}")
+
+    print(f"수집 성공 월 수: {len(results):,}")
+
+    print(f"수집 실패 월 수: {len(failed_months):,}")
+
+    print(
+        f"미시도 월 수: "
+        f"{len(months) - len(results) - len(failed_months):,}"
+    )
+
+    print(
+        f"수집 성공률: "
+        f"{len(results) / len(months):.2%}"
+    )
+
+    print(f"수집된 행 수: {len(result_df):,}")
+
+    print(
+        f"수집된 종목 수: "
+        f"{result_df['Stock_Code'].nunique():,}"
+    )
+
+    if failed_months:
+        print("실패한 월:", failed_months)
+
+    return result_df
+
+
+def collect_monthly_investor_data(
+    start_year=2000,
+    end_year=2021,
+    sleep_sec=2.0,
+    output_path=None,
+    resume=True
+):
+    """
+    KOSPI 전종목의 월별 개인 및 외국인 순매수 거래대금을 수집한다.
+
+    수집 기준
+    ----------
+    - 시작일: t월 첫 번째 거래일
+    - 종료일: t월 마지막에서 두 번째 거래일
+    - 시장: KOSPI
+    - 투자자 유형: 개인, 외국인
+    - 단위: 원
+    - 거래일 계산: exchange_calendars (XKRX)
+
+    Parameters
+    ----------
+    start_year : int
+        수집 시작 연도
+    end_year : int
+        수집 종료 연도
+    sleep_sec : float
+        API 요청 간 대기 시간(초)
+    output_path : str or Path, optional
+        CSV 저장 경로
+    resume : bool
+        기존 수집 결과가 있으면 이어서 수집할지 여부
+
+    Returns
+    -------
+    monthly_df : pd.DataFrame
+        month, ticker, 개인, 외국인
+    failed_df : pd.DataFrame
+        month, fromdate, todate, investor, error
+    """
+
+    import time
+    from pathlib import Path
+
+    import pandas as pd
+    import numpy as np
+    import exchange_calendars as xcals
+    from tqdm.auto import tqdm
+
+    # ==================================================
+    # 1. 입력값 검증 및 초기 설정
+    # ==================================================
+
+    if start_year > end_year:
+        raise ValueError(
+            "start_year는 end_year보다 클 수 없습니다."
+        )
+
+    if sleep_sec < 0:
+        raise ValueError(
+            "sleep_sec는 음수일 수 없습니다."
+        )
+
+    _require_krx_credentials()
+
+    from pykrx import stock
+
+    if output_path is None:
+        output_path = (
+            PROC /
+            f"monthly_investor_kospi_{start_year}_{end_year}.csv"
+        )
+
+    output_path = Path(output_path)
+
+    output_path.parent.mkdir(
+        parents=True,
+        exist_ok=True
+    )
+
+    failed_path = output_path.with_name(
+        f"{output_path.stem}_failed.csv"
+    )
+
+    output_cols = [
+        "month",
+        "ticker",
+        "개인",
+        "외국인"
+    ]
+
+    failed_cols = [
+        "month",
+        "fromdate",
+        "todate",
+        "investor",
+        "error"
+    ]
+
+    # ==================================================
+    # 2. 수집 대상 월 및 거래일 캘린더 생성
+    # ==================================================
+
+    months = pd.period_range(
+        start=f"{start_year}-01",
+        end=f"{end_year}-12",
+        freq="M"
+    )
+
+    calendar = xcals.get_calendar(
+        "XKRX",
+        start=months[0].start_time
+            - pd.Timedelta(days=31),
+        end=months[-1].end_time.normalize()
+            + pd.Timedelta(days=31)
+    )
+
+    monthly_results = []
+    failed_results = []
+    completed_months = set()
+
+    start_time = time.perf_counter()
+
+    # ==================================================
+    # 3. 기존 수집 결과 불러오기
+    # ==================================================
+
+    if resume and output_path.exists():
+
+        previous = pd.read_csv(
+            output_path,
+            dtype={
+                "month": "string",
+                "ticker": "string"
+            }
+        )
+
+        if not all(
+            col in previous.columns
+            for col in output_cols
+        ):
+            raise ValueError(
+                "기존 CSV의 컬럼 형식이 올바르지 않습니다."
+            )
+
+        previous = previous[output_cols].copy()
+
+        if previous.duplicated(
+            ["month", "ticker"]
+        ).any():
+            raise ValueError(
+                "기존 CSV에 종목-월 중복 행이 있습니다."
+            )
+
+        if not previous["month"].isin(
+            months.astype(str)
+        ).all():
+            raise ValueError(
+                "기존 CSV의 수집 기간이 일치하지 않습니다."
+            )
+
+        monthly_results.append(previous)
+
+        completed_months = set(
+            previous["month"].unique()
+        )
+
+    print("\n========== 수집 대상 정보 ==========")
+    print("수집 시장: KOSPI")
+    print(f"수집 기간: {start_year} ~ {end_year}")
+    print(f"전체 대상 월 수: {len(months):,}")
+    print(f"기존 수집 완료 월: {len(completed_months):,}")
+    print(f"CSV 저장 경로: {output_path}")
+
+    # ==================================================
+    # 4. 중간 저장 함수
+    # ==================================================
+
+    def save_results():
+
+        if monthly_results:
+            result = pd.concat(
+                monthly_results,
+                ignore_index=True
+            )
+        else:
+            result = pd.DataFrame(
+                columns=output_cols
+            )
+
+        result = (
+            result[output_cols]
+            .sort_values(["month", "ticker"])
+            .reset_index(drop=True)
+        )
+
+        if result.duplicated(
+            ["month", "ticker"]
+        ).any():
+            raise ValueError(
+                "종목-월 중복 데이터가 존재합니다."
+            )
+
+        # 임시 파일에 저장 후 교체
+        # 저장 도중 중단되어 기존 CSV가 손상되는 것을 방지
+        temp_path = output_path.with_suffix(".tmp")
+
+        result.to_csv(
+            temp_path,
+            index=False,
+            encoding="utf-8-sig"
+        )
+
+        temp_path.replace(output_path)
+
+        return result
+
+    # ==================================================
+    # 5. 월별 투자자 순매수 거래대금 수집
+    # ==================================================
+
+    progress = tqdm(
+        months,
+        desc="월별 KOSPI Investor 수집",
+        unit="월"
+    )
+
+    try:
+
+        for month in progress:
+
+            month_str = str(month)
+
+            # 이미 수집 완료된 월은 건너뛰기
+            if month_str in completed_months:
+                continue
+
+            fromdate = None
+            todate = None
+            current_investor = None
+
+            try:
+
+                # --------------------------------------
+                # 5-1. 월별 거래일 계산
+                # --------------------------------------
+
+                sessions = calendar.sessions_in_range(
+                    month.start_time,
+                    month.end_time.normalize()
+                )
+
+                if len(sessions) < 2:
+                    raise ValueError(
+                        "거래일이 2일 미만입니다."
+                    )
+
+                fromdate = sessions[0].strftime(
+                    "%Y%m%d"
+                )
+
+                todate = sessions[-2].strftime(
+                    "%Y%m%d"
+                )
+
+                investor_results = []
+
+                # --------------------------------------
+                # 5-2. 개인 및 외국인 순매수 조회
+                # --------------------------------------
+
+                for investor in ["개인", "외국인"]:
+
+                    current_investor = investor
+
+                    progress.set_postfix(
+                        month=month_str,
+                        investor=investor,
+                        success=len(completed_months)
+                    )
+
+                    try:
+
+                        raw_df = (
+                            stock
+                            .get_market_net_purchases_of_equities_by_ticker(
+                                fromdate=fromdate,
+                                todate=todate,
+                                market="KOSPI",
+                                investor=investor
+                            )
+                        )
+
+                    finally:
+
+                        # 월별이 아닌 API 호출별 대기
+                        if sleep_sec > 0:
+                            time.sleep(sleep_sec)
+
+                    # 조회 결과 검증
+                    if raw_df is None or raw_df.empty:
+                        raise ValueError(
+                            f"{investor}: 조회 결과 없음"
+                        )
+
+                    required_col = "순매수거래대금"
+
+                    if required_col not in raw_df.columns:
+                        raise ValueError(
+                            f"필수 컬럼 누락: "
+                            f"{raw_df.columns.tolist()}"
+                        )
+
+                    # ----------------------------------
+                    # 5-3. 필요한 컬럼 추출
+                    # ----------------------------------
+
+                    data = raw_df[
+                        [required_col]
+                    ].copy()
+
+                    data.index.name = "ticker"
+
+                    data = data.reset_index()
+
+                    data["ticker"] = (
+                        data["ticker"]
+                        .astype("string")
+                        .str.strip()
+                    )
+
+                    # 6자리 숫자 종목코드만 유지
+                    valid_mask = data[
+                        "ticker"
+                    ].str.fullmatch(
+                        r"[0-9]{6}",
+                        na=False
+                    )
+
+                    data = data.loc[
+                        valid_mask
+                    ].copy()
+
+                    if data.empty:
+                        raise ValueError(
+                            "유효한 종목코드 없음"
+                        )
+
+                    # 숫자형 변환
+                    data[required_col] = (
+                        pd.to_numeric(
+                            data[required_col],
+                            errors="coerce"
+                        )
+                        .replace(
+                            [np.inf, -np.inf],
+                            np.nan
+                        )
+                    )
+
+                    # 순매도에 해당하는 음수는 유지
+                    # 실제 순매수 금액이 0인 경우도 유지
+
+                    if data[required_col].isna().all():
+                        raise ValueError(
+                            f"{investor}: 유효한 데이터 없음"
+                        )
+
+                    if data["ticker"].duplicated().any():
+                        raise ValueError(
+                            "중복 종목코드 존재"
+                        )
+
+                    data = data.rename(
+                        columns={
+                            required_col: investor
+                        }
+                    )
+
+                    investor_results.append(data)
+
+                # --------------------------------------
+                # 5-4. 개인 및 외국인 데이터 Join
+                # --------------------------------------
+
+                current_investor = "merge"
+
+                monthly = investor_results[0].merge(
+                    investor_results[1],
+                    on="ticker",
+                    how="outer",
+                    validate="one_to_one"
+                )
+
+                # 누락된 종목의 순매수 금액은
+                # 임의로 0을 대입하지 않고 NaN 유지
+
+                monthly["month"] = month_str
+
+                monthly = monthly[output_cols]
+
+                # --------------------------------------
+                # 5-5. 월별 수집 결과 저장
+                # --------------------------------------
+
+                monthly_results.append(monthly)
+
+                completed_months.add(month_str)
+
+                # 개인, 외국인 모두 조회 성공한 경우에만
+                # 해당 월을 수집 완료로 처리
+                save_results()
+
+            except Exception as e:
+
+                failed_results.append({
+                    "month": month_str,
+                    "fromdate": fromdate,
+                    "todate": todate,
+                    "investor": current_investor,
+                    "error": repr(e)
+                })
+
+                print(f"\n[ERROR] {month_str}: {e!r}")
+
+                print(
+                    "조회 또는 처리 오류 발생. "
+                    "수집을 중단합니다."
+                )
+
+                # 반복적인 API 호출 방지
+                break
+
+    except KeyboardInterrupt:
+
+        print("\n사용자에 의해 수집이 중단되었습니다.")
+
+    finally:
+
+        progress.close()
+
+        # ==============================================
+        # 6. 최종 데이터프레임 생성 및 CSV 저장
+        # ==============================================
+
+        monthly_df = save_results()
+
+        failed_df = pd.DataFrame(
+            failed_results,
+            columns=failed_cols
+        )
+
+        failed_df.to_csv(
+            failed_path,
+            index=False,
+            encoding="utf-8-sig"
+        )
+
+    # ==================================================
+    # 7. 수집 결과 요약
+    # ==================================================
+
+    elapsed = time.perf_counter() - start_time
+
+    print("\n========== 수집 결과 ==========")
+
+    print(f"전체 대상 월 수: {len(months):,}")
+    print(f"수집 완료 월 수: {len(completed_months):,}")
+    print(f"이번 실행 실패 월 수: {len(failed_df):,}")
+
+    print(
+        f"미완료 월 수: "
+        f"{len(months) - len(completed_months):,}"
+    )
+
+    print(
+        f"수집 완료율: "
+        f"{len(completed_months) / len(months):.2%}"
+    )
+
+    print(
+        f"전체 고유 종목 수: "
+        f"{monthly_df['ticker'].nunique():,}"
+    )
+
+    print(f"최종 데이터 행 수: {len(monthly_df):,}")
+
+    print(f"총 소요 시간: {elapsed / 60:.2f}분")
+
+    for col in ["개인", "외국인"]:
+
+        print(f"\n[{col}]")
+
+        print(
+            f"유효 데이터: "
+            f"{monthly_df[col].notna().sum():,}"
+        )
+
+        print(
+            f"결측 데이터: "
+            f"{monthly_df[col].isna().sum():,}"
+        )
+
+        print(
+            f"결측률: "
+            f"{monthly_df[col].isna().mean():.2%}"
+        )
+
+    print(f"\n수집 결과 저장: {output_path}")
+    print(f"수집 실패 기록 저장: {failed_path}")
+
+    return monthly_df, failed_df
 
 
 def collect_industry_data(
@@ -825,6 +1179,476 @@ def collect_industry_data(
     return industry_df
 
 
+def collect_monthly_trading_data(
+    start_year=2000,
+    end_year=2021,
+    sleep_sec=1.0,
+    max_retries=1,
+    output_path=None
+):
+    """
+    KOSPI 전종목의 월별 거래량 및 거래대금을 수집한다.
+
+    수집 기준
+    ----------
+    - 시작일: t월 첫 번째 거래일
+    - 종료일: t월 마지막에서 두 번째 거래일
+    - monthly_volume: 기간 합계 거래량 (주)
+    - monthly_trading_value: 기간 합계 거래대금 (원)
+
+    Parameters
+    ----------
+    start_year : int
+        수집 시작 연도
+    end_year : int
+        수집 종료 연도
+    sleep_sec : float
+        API 요청 간 대기 시간(초)
+    max_retries : int
+        월별 최대 조회 시도 횟수
+    output_path : str or Path, optional
+        CSV 저장 경로
+
+    Returns
+    -------
+    monthly_df : pd.DataFrame
+        Month, Stock_Code,
+        monthly_volume, monthly_trading_value
+    """
+
+    import time
+    from pathlib import Path
+
+    import numpy as np
+    import pandas as pd
+    import exchange_calendars as xcals
+
+    from tqdm import tqdm
+
+    # ==================================================
+    # 1. 입력값 검증 및 초기 설정
+    # ==================================================
+
+    if start_year > end_year:
+        raise ValueError(
+            "start_year는 end_year보다 클 수 없습니다."
+        )
+
+    if max_retries < 1 or sleep_sec < 0:
+        raise ValueError(
+            "max_retries 또는 sleep_sec 설정을 확인하세요."
+        )
+
+    # 기존 코드의 KRX 로그인 설정 함수
+    _require_krx_credentials()
+
+    from pykrx import stock
+
+    # CSV 저장 경로 설정
+    if output_path is None:
+
+        output_path = (
+            PROC /
+            f"monthly_trading_data_{start_year}_{end_year}.csv"
+        )
+
+    output_path = Path(output_path)
+
+    output_path.parent.mkdir(
+        parents=True,
+        exist_ok=True
+    )
+
+    # 수집 대상 월 생성
+    months = pd.period_range(
+        start=f"{start_year}-01",
+        end=f"{end_year}-12",
+        freq="M"
+    )
+
+    # 한국거래소 거래일 캘린더 생성
+    calendar = xcals.get_calendar(
+        "XKRX",
+        start=months[0].start_time - pd.Timedelta(days=31),
+        end=months[-1].end_time.normalize()
+            + pd.Timedelta(days=31)
+    )
+
+    monthly_results = []
+    failed_results = []
+
+    start_time = time.perf_counter()
+
+    print("\n========== 수집 대상 정보 ==========")
+    print("수집 시장: KOSPI")
+    print(f"수집 기간: {start_year} ~ {end_year}")
+    print(f"수집 대상 개월 수: {len(months):,}")
+    print(f"CSV 저장 경로: {output_path}")
+
+    # ==================================================
+    # 2. 월별 KOSPI 전종목 데이터 수집
+    # ==================================================
+
+    progress = tqdm(
+        months,
+        desc="월별 KOSPI 거래 데이터 수집",
+        unit="월"
+    )
+
+    for month in progress:
+
+        last_error = None
+
+        # ----------------------------------------------
+        # 2-1. 월별 거래일 계산
+        # ----------------------------------------------
+
+        sessions = calendar.sessions_in_range(
+            month.start_time,
+            month.end_time.normalize()
+        )
+
+        if len(sessions) < 2:
+
+            failed_results.append({
+                "Month": str(month),
+                "error": "거래일이 2일 미만"
+            })
+
+            continue
+
+        # t월 첫 번째 거래일
+        fromdate = sessions[0].strftime("%Y%m%d")
+
+        # t월 마지막에서 두 번째 거래일
+        todate = sessions[-2].strftime("%Y%m%d")
+
+        # ----------------------------------------------
+        # 2-2. KOSPI 전종목 기간 합계 조회
+        # ----------------------------------------------
+
+        for attempt in range(1, max_retries + 1):
+
+            try:
+
+                raw_df = stock.get_market_price_change_by_ticker(
+                    fromdate=fromdate,
+                    todate=todate,
+                    market="KOSPI",
+                    adjusted=False,
+                    delist=False
+                )
+
+                # 조회 결과 검증
+                if raw_df is None or raw_df.empty:
+                    raise ValueError("조회 결과 없음")
+
+                required_cols = [
+                    "거래량",
+                    "거래대금"
+                ]
+
+                if not all(
+                    col in raw_df.columns
+                    for col in required_cols
+                ):
+                    raise ValueError(
+                        f"필수 컬럼 누락: "
+                        f"{raw_df.columns.tolist()}"
+                    )
+
+                # --------------------------------------
+                # 2-3. 필요한 거래 데이터만 추출
+                # --------------------------------------
+
+                monthly = raw_df[
+                    required_cols
+                ].copy()
+
+                # 종목코드 인덱스를 컬럼으로 변환
+                monthly.index.name = "Stock_Code"
+
+                monthly = monthly.reset_index()
+
+                # 종목코드 문자열 정규화
+                monthly["Stock_Code"] = (
+                    monthly["Stock_Code"]
+                    .astype("string")
+                    .str.strip()
+                )
+
+                # 6자리 숫자 종목코드만 유지
+                valid_mask = monthly[
+                    "Stock_Code"
+                ].str.fullmatch(
+                    r"[0-9]{6}",
+                    na=False
+                )
+
+                monthly = monthly.loc[
+                    valid_mask
+                ].copy()
+
+                if monthly.empty:
+                    raise ValueError(
+                        "유효한 종목코드 없음"
+                    )
+
+                # --------------------------------------
+                # 2-4. 거래량 및 거래대금 정제
+                # --------------------------------------
+
+                monthly[required_cols] = (
+                    monthly[required_cols]
+                    .apply(pd.to_numeric, errors="coerce")
+                )
+
+                # 무한대 값 결측 처리
+                monthly[required_cols] = (
+                    monthly[required_cols]
+                    .replace([np.inf, -np.inf], np.nan)
+                )
+
+                # 음수 값 결측 처리
+                monthly[required_cols] = (
+                    monthly[required_cols]
+                    .where(monthly[required_cols] >= 0)
+                )
+
+                # 상장폐지 관련 인위적 0값 의심 사례 처리
+                # 종가가 0이고 거래량과 거래대금도 모두 0인 경우
+                # 실제 거래실적을 확인할 수 없으므로 NaN 처리
+                if "종가" in raw_df.columns:
+
+                    close_price = pd.to_numeric(
+                        raw_df["종가"],
+                        errors="coerce"
+                    )
+
+                    zero_close_tickers = (
+                        close_price[
+                            close_price.eq(0)
+                        ].index.astype(str)
+                    )
+
+                    suspicious_mask = (
+                        monthly["Stock_Code"].isin(
+                            zero_close_tickers
+                        )
+                        & monthly["거래량"].eq(0)
+                        & monthly["거래대금"].eq(0)
+                    )
+
+                    monthly.loc[
+                        suspicious_mask,
+                        required_cols
+                    ] = np.nan
+
+                # 컬럼명 변경
+                monthly = monthly.rename(columns={
+                    "거래량": "monthly_volume",
+                    "거래대금": "monthly_trading_value"
+                })
+
+                # 월 정보 추가
+                monthly["Month"] = month.start_time
+
+                # 컬럼 순서 정리
+                monthly = monthly[[
+                    "Month",
+                    "Stock_Code",
+                    "monthly_volume",
+                    "monthly_trading_value"
+                ]]
+
+                # 종목-월 중복 확인
+                if monthly.duplicated(
+                    ["Month", "Stock_Code"]
+                ).any():
+
+                    raise ValueError(
+                        "동일 종목-월 중복 데이터 존재"
+                    )
+
+                # 유효한 거래 데이터 존재 여부 확인
+                if monthly[[
+                    "monthly_volume",
+                    "monthly_trading_value"
+                ]].isna().all().all():
+
+                    raise ValueError(
+                        "유효한 거래 데이터 없음"
+                    )
+
+                # 월별 수집 결과 저장
+                monthly_results.append(monthly)
+
+                last_error = None
+
+                break
+
+            except Exception as e:
+
+                last_error = repr(e)
+
+                if attempt < max_retries:
+
+                    time.sleep(
+                        max(sleep_sec, 1.0)
+                        * (2 ** (attempt - 1))
+                    )
+
+            finally:
+
+                # API 요청 간 대기
+                if sleep_sec > 0:
+                    time.sleep(sleep_sec)
+
+        # ----------------------------------------------
+        # 2-5. 수집 실패 기록
+        # ----------------------------------------------
+
+        if last_error is not None:
+
+            failed_results.append({
+                "Month": str(month),
+                "fromdate": fromdate,
+                "todate": todate,
+                "error": last_error
+            })
+
+        # 진행 상황 출력
+        progress.set_postfix(
+            month=str(month),
+            success=len(monthly_results),
+            failed=len(failed_results)
+        )
+
+    # ==================================================
+    # 3. 월별 수집 결과 통합
+    # ==================================================
+
+    output_cols = [
+        "Month",
+        "Stock_Code",
+        "monthly_volume",
+        "monthly_trading_value"
+    ]
+
+    if monthly_results:
+
+        monthly_df = pd.concat(
+            monthly_results,
+            ignore_index=True
+        )
+
+    else:
+
+        monthly_df = pd.DataFrame(
+            columns=output_cols
+        )
+
+    # 데이터 타입 정리
+    monthly_df["Month"] = pd.to_datetime(
+        monthly_df["Month"]
+    )
+
+    monthly_df["Stock_Code"] = (
+        monthly_df["Stock_Code"].astype("string")
+    )
+
+    # 월 및 종목코드 기준 정렬
+    monthly_df = (
+        monthly_df
+        .sort_values(["Month", "Stock_Code"])
+        .reset_index(drop=True)
+    )
+
+    # 최종 중복 확인
+    if monthly_df.duplicated(
+        ["Month", "Stock_Code"]
+    ).any():
+
+        raise RuntimeError(
+            "최종 데이터에 종목-월 중복 행이 있습니다."
+        )
+
+    # ==================================================
+    # 4. CSV 파일 저장
+    # ==================================================
+
+    monthly_df.to_csv(
+        output_path,
+        index=False,
+        encoding="utf-8-sig"
+    )
+
+    # 수집 실패 월 별도 저장
+    failed_df = pd.DataFrame(
+        failed_results,
+        columns=[
+            "Month",
+            "fromdate",
+            "todate",
+            "error"
+        ]
+    )
+
+    failed_path = output_path.with_name(
+        f"{output_path.stem}_failed.csv"
+    )
+
+    failed_df.to_csv(
+        failed_path,
+        index=False,
+        encoding="utf-8-sig"
+    )
+
+    # ==================================================
+    # 5. 수집 결과 요약
+    # ==================================================
+
+    elapsed = time.perf_counter() - start_time
+
+    print("\n========== 수집 완료 ==========")
+
+    print(f"전체 대상 개월 수: {len(months):,}")
+    print(f"수집 성공 개월 수: {len(monthly_results):,}")
+    print(f"수집 실패 개월 수: {len(failed_results):,}")
+
+    print(
+        f"수집 성공률: "
+        f"{len(monthly_results) / len(months):.2%}"
+    )
+
+    print(
+        f"전체 고유 종목 수: "
+        f"{monthly_df['Stock_Code'].nunique():,}"
+    )
+
+    print(f"최종 데이터 행 수: {len(monthly_df):,}")
+
+    print(
+        f"총 소요 시간: "
+        f"{elapsed / 60:.2f}분"
+    )
+
+    for col in [
+        "monthly_volume",
+        "monthly_trading_value"
+    ]:
+
+        print(f"\n[{col}]")
+        print(f"유효 데이터: {monthly_df[col].notna().sum():,}")
+        print(f"결측 데이터: {monthly_df[col].isna().sum():,}")
+        print(f"결측률: {monthly_df[col].isna().mean():.2%}")
+
+    print(f"\n수집 결과 저장: {output_path}")
+    print(f"수집 실패 기록 저장: {failed_path}")
+
+    return monthly_df
+
+
 def save_features() -> None:
     """최종 정형 데이터셋을 02 단계의 출력 파일로 저장한다."""
 
@@ -875,7 +1699,6 @@ def check_output_exists() -> None:
 # ============================================================
 # 2. Standardize and join external data
 # ============================================================
-
 
 def join_investor_data(
     distributed_df: pd.DataFrame,
@@ -1037,6 +1860,179 @@ def join_pbr(input_df: pd.DataFrame) -> pd.DataFrame:
         sort=False,
         suffixes=("", "_pbr"),
     )
+
+
+def join_trading_data(
+    base_df: pd.DataFrame,
+    output_path=PROC / "final_structured_data_with_trading.csv"
+) -> pd.DataFrame:
+    """
+    기존 정형 데이터셋에 월별 거래량 및 거래대금을 추가한다.
+
+    Join Key:
+        Month, Stock_Code
+
+    Join 방식:
+        Left Join (기존 데이터셋의 모든 행 유지)
+
+    추가 변수:
+        monthly_volume
+        monthly_trading_value
+
+    Returns
+    -------
+    pd.DataFrame
+        월별 거래 데이터가 추가된 정형 데이터셋
+    """
+
+    # ==================================================
+    # 1. 데이터 불러오기 및 원본 보호
+    # ==================================================
+
+    base = base_df.copy()
+    trading = load_trading_data_from_local()
+
+    key_cols = ["Month", "Stock_Code"]
+
+    trading_cols = [
+        "monthly_volume",
+        "monthly_trading_value"
+    ]
+
+    trading = trading[key_cols + trading_cols].copy()
+
+    n_before = len(base)
+
+    # 기존 거래 변수 존재 여부 확인
+    overlapping_cols = [
+        col for col in trading_cols
+        if col in base.columns
+    ]
+
+    if overlapping_cols:
+        raise ValueError(
+            f"기존 데이터셋에 거래 변수가 이미 존재합니다: "
+            f"{overlapping_cols}"
+        )
+
+    # ==================================================
+    # 2. Join Key 형식 통일
+    # ==================================================
+
+    for frame_name, frame in (
+        ("base_df", base),
+        ("trading_df", trading)
+    ):
+
+        # Month를 해당 월의 첫날로 통일
+        frame["Month"] = (
+            pd.to_datetime(
+                frame["Month"],
+                errors="raise"
+            )
+            .dt.to_period("M")
+            .dt.to_timestamp()
+        )
+
+        # Stock_Code를 6자리 문자열로 통일
+        frame["Stock_Code"] = (
+            frame["Stock_Code"]
+            .astype("string")
+            .str.strip()
+            .str.replace(r"^A(?=\d+$)", "", regex=True)
+            .str.replace(r"\.0$", "", regex=True)
+            .str.zfill(6)
+        )
+
+        # Join Key 결측치 확인
+        if frame[key_cols].isna().any().any():
+            raise ValueError(
+                f"{frame_name}에 Join Key 결측치가 있습니다."
+            )
+
+        # 종목-월 중복 확인
+        if frame.duplicated(key_cols).any():
+            raise ValueError(
+                f"{frame_name}에 종목-월 중복 행이 있습니다."
+            )
+
+    # ==================================================
+    # 3. Left Join
+    # ==================================================
+
+    joined_df = base.merge(
+        trading,
+        on=key_cols,
+        how="left",
+        sort=False,
+        validate="one_to_one",
+        indicator=True
+    )
+
+    # ==================================================
+    # 4. 기존 데이터셋 행 보존 여부 확인
+    # ==================================================
+
+    n_after = len(joined_df)
+
+    if n_before != n_after:
+        raise RuntimeError(
+            f"Join 전후 행 수 불일치: "
+            f"{n_before:,} -> {n_after:,}"
+        )
+
+    # ==================================================
+    # 5. 매칭률 계산 및 출력
+    # ==================================================
+
+    n_matched = joined_df["_merge"].eq("both").sum()
+    n_unmatched = joined_df["_merge"].eq("left_only").sum()
+
+    match_rate = n_matched / n_before if n_before else 0
+
+    print("\n========== Trading Data Join 결과 ==========")
+
+    print(f"기존 데이터셋 행 수: {n_before:,}")
+    print(f"거래 데이터셋 행 수: {len(trading):,}")
+    print(f"Join 이후 행 수: {n_after:,}")
+
+    print(f"\n매칭 성공 행 수: {n_matched:,}")
+    print(f"매칭 실패 행 수: {n_unmatched:,}")
+    print(f"전체 매칭률: {match_rate:.2%}")
+
+    print(f"기존 행 보존율: {n_after / n_before:.2%}"
+          if n_before else "기존 행 보존율: N/A")
+
+    # ==================================================
+    # 6. 추가된 변수별 결측률 확인
+    # ==================================================
+
+    for col in trading_cols:
+
+        n_valid = joined_df[col].notna().sum()
+        n_missing = joined_df[col].isna().sum()
+
+        print(f"\n[{col}]")
+        print(f"유효 데이터: {n_valid:,}개")
+        print(f"결측 데이터: {n_missing:,}개")
+        print(f"결측률: {joined_df[col].isna().mean():.2%}")
+
+    # 매칭률 계산용 임시 컬럼 제거
+    joined_df = joined_df.drop(columns=["_merge"])
+
+    # ==================================================
+    # 7. 최종 CSV 저장
+    # ==================================================
+
+    joined_df.to_csv(
+        output_path,
+        index=False,
+        encoding="utf-8-sig"
+    )
+
+    print(f"\n저장 완료: {output_path}")
+
+    return joined_df
 
 
 # ============================================================
@@ -2421,6 +3417,258 @@ def calculate_shares_outstanding_growth(df, max_fill_months=3):
     return df
 
 
+def calculate_turnover(df: pd.DataFrame) -> pd.DataFrame:
+    """
+    종목별 월간 주식 회전율을 계산한다.
+
+    계산식:
+        turnover = monthly_volume / shares_outstanding
+
+    Returns
+    -------
+    pd.DataFrame
+        turnover 컬럼이 추가된 DataFrame
+    """
+
+    # 1. 필수 컬럼 확인
+    required_cols = [
+        "monthly_volume",
+        "shares_outstanding"
+    ]
+
+    missing_cols = [
+        col for col in required_cols
+        if col not in df.columns
+    ]
+
+    if missing_cols:
+        raise ValueError(f"필수 컬럼이 없습니다: {missing_cols}")
+
+    result = df.copy()
+
+    # 2. 숫자형 변환 및 유효값 확인
+    volume = pd.to_numeric(
+        result["monthly_volume"], errors="coerce"
+    )
+
+    shares = pd.to_numeric(
+        result["shares_outstanding"], errors="coerce"
+    )
+
+    volume = volume.where(volume >= 0)
+    shares = shares.where(shares > 0)
+
+    # 3. 회전율 계산
+    result["turnover"] = (
+        volume / shares
+    ).replace([np.inf, -np.inf], np.nan)
+
+    # 4. 계산 결과 출력
+    print("[Turnover] 회전율 계산 완료")
+    print(f"유효 데이터: {result['turnover'].notna().sum():,}")
+    print(f"결측률: {result['turnover'].isna().mean():.2%}")
+
+    return result
+
+
+def calculate_volume_surge(
+    df: pd.DataFrame,
+    window: int = 3
+) -> pd.DataFrame:
+    """
+    종목별 월간 거래량 급증 변수를 계산한다.
+
+    계산식:
+        volume_surge =
+            당월 거래량 / 직전 window개월 평균 거래량
+
+    Parameters
+    ----------
+    df : pd.DataFrame
+        기존 정형 데이터셋
+    window : int
+        과거 평균 거래량 계산 기간 (기본값: 3개월)
+
+    Returns
+    -------
+    pd.DataFrame
+        volume_surge 컬럼이 추가된 DataFrame
+    """
+
+    # 1. 입력값 검증
+    if not isinstance(window, int) or window < 1:
+        raise ValueError("window는 1 이상의 정수여야 합니다.")
+
+    required_cols = [
+        "Month",
+        "Stock_Code",
+        "monthly_volume"
+    ]
+
+    missing_cols = [
+        col for col in required_cols
+        if col not in df.columns
+    ]
+
+    if missing_cols:
+        raise ValueError(f"필수 컬럼이 없습니다: {missing_cols}")
+
+    result = df.copy()
+
+    # 2. 계산용 데이터 생성 및 월 단위 정규화
+    work = result[required_cols].copy().reset_index(drop=True)
+
+    work["_month"] = (
+        pd.to_datetime(work["Month"], errors="raise")
+        .dt.to_period("M")
+    )
+
+    if work[["Stock_Code", "_month"]].isna().any().any():
+        raise ValueError("종목-월 키에 결측치가 있습니다.")
+
+    if work.duplicated(["Stock_Code", "_month"]).any():
+        raise ValueError("종목-월 조합에 중복 데이터가 있습니다.")
+
+    work["_volume"] = pd.to_numeric(
+        work["monthly_volume"], errors="coerce"
+    ).replace([np.inf, -np.inf], np.nan)
+
+    work["_volume"] = work["_volume"].where(
+        work["_volume"] >= 0
+    )
+
+    surge = pd.Series(np.nan, index=work.index, dtype=float)
+
+    # 3. 종목별 거래량 급증 계산
+    for stock_code, group in work.groupby("Stock_Code"):
+
+        group = group.sort_values("_month")
+
+        # 누락된 월까지 포함한 연속적인 월별 인덱스
+        full_months = pd.period_range(
+            group["_month"].min(),
+            group["_month"].max(),
+            freq="M"
+        )
+
+        volume = (
+            group.set_index("_month")["_volume"]
+            .reindex(full_months)
+        )
+
+        # 당월을 제외한 직전 window개월 평균 거래량
+        previous_avg = (
+            volume.shift(1)
+            .rolling(
+                window=window,
+                min_periods=window
+            )
+            .mean()
+        )
+
+        # 분모가 0 이하인 경우 결측 처리
+        previous_avg = previous_avg.where(previous_avg > 0)
+
+        volume_surge = volume / previous_avg
+
+        # 기존 데이터에 존재하는 월의 결과만 저장
+        surge.loc[group.index] = (
+            volume_surge.reindex(group["_month"]).to_numpy()
+        )
+
+    # 4. 원본 데이터에 파생 변수 추가
+    result["volume_surge"] = (
+        surge.replace([np.inf, -np.inf], np.nan).to_numpy()
+    )
+
+    # 5. 계산 결과 출력
+    print("[Volume Surge] 거래량 급증 계산 완료")
+    print(f"비교 기간: 직전 {window}개월")
+    print(f"유효 데이터: {result['volume_surge'].notna().sum():,}")
+    print(f"결측률: {result['volume_surge'].isna().mean():.2%}")
+
+    return result
+
+
+def calculate_amihud_illiquidity(
+    df: pd.DataFrame,
+    scale: float = 1e9
+) -> pd.DataFrame:
+    """
+    종목별 월 단위 Amihud 비유동성 근사치를 계산한다.
+
+    계산식:
+        amihud_illiquidity =
+            abs(adjusted_monthly_return)
+            / monthly_trading_value * scale
+
+    일별 데이터가 아닌 월별 데이터를 사용한 근사치이다.
+
+    Parameters
+    ----------
+    df : pd.DataFrame
+        기존 정형 데이터셋
+    scale : float
+        스케일링 상수 (기본값: 10^9)
+
+    Returns
+    -------
+    pd.DataFrame
+        amihud_illiquidity 컬럼이 추가된 DataFrame
+    """
+
+    # 1. 입력값 검증
+    if not np.isfinite(scale) or scale <= 0:
+        raise ValueError("scale은 유한한 양수여야 합니다.")
+
+    required_cols = [
+        "adjusted_monthly_return",
+        "monthly_trading_value"
+    ]
+
+    missing_cols = [
+        col for col in required_cols
+        if col not in df.columns
+    ]
+
+    if missing_cols:
+        raise ValueError(f"필수 컬럼이 없습니다: {missing_cols}")
+
+    result = df.copy()
+
+    # 2. 숫자형 변환
+    monthly_return = pd.to_numeric(
+        result["adjusted_monthly_return"],
+        errors="coerce"
+    ).replace([np.inf, -np.inf], np.nan)
+
+    trading_value = pd.to_numeric(
+        result["monthly_trading_value"],
+        errors="coerce"
+    ).replace([np.inf, -np.inf], np.nan)
+
+    # 거래대금이 0 이하인 경우 결측 처리
+    trading_value = trading_value.where(trading_value > 0)
+
+    # 3. 월 단위 Amihud 비유동성 근사치 계산
+    result["amihud_illiquidity"] = (
+        monthly_return.abs() / trading_value * scale
+    ).replace([np.inf, -np.inf], np.nan)
+
+    # 4. 계산 결과 출력
+    print("[Amihud] 월 단위 비유동성 계산 완료")
+    print(
+        f"유효 데이터: "
+        f"{result['amihud_illiquidity'].notna().sum():,}"
+    )
+    print(
+        f"결측률: "
+        f"{result['amihud_illiquidity'].isna().mean():.2%}"
+    )
+
+    return result
+
+
 def calculate_target(
     df: pd.DataFrame,
     save_path=PROC / "final_structured_data_raw.csv"
@@ -3048,6 +4296,65 @@ def fill_investor_flow_missing(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+def fill_trading_features_missing(df: pd.DataFrame) -> pd.DataFrame:
+
+    df = df.copy()
+
+    cols = ["turnover", "volume_surge"]
+
+    # 1. 필수 컬럼 확인
+    required_cols = ["Month"] + cols
+
+    missing_cols = [
+        col for col in required_cols
+        if col not in df.columns
+    ]
+
+    if missing_cols:
+        raise ValueError(f"필수 컬럼이 없습니다: {missing_cols}")
+
+    # 2. Month 컬럼을 datetime으로 변환
+    df["Month"] = pd.to_datetime(df["Month"])
+
+    # 3. 변수별 결측 플래그 생성 및 중앙값 대체
+    for col in cols:
+
+        # 원래 결측 위치 저장
+        missing_mask = df[col].isna()
+
+        # 변수별 독립적인 결측 플래그 생성
+        df[f"{col}_missing"] = missing_mask.astype(int)
+
+        # 월별 중앙값 계산
+        monthly_median = df.groupby(
+            df["Month"].dt.to_period("M")
+        )[col].transform("median")
+
+        # 결측치를 해당 월의 중앙값으로 대체
+        df[col] = df[col].fillna(monthly_median)
+
+        # 대체 결과 확인
+        n_filled = (
+            missing_mask & df[col].notna()
+        ).sum()
+
+        n_remaining = df[col].isna().sum()
+
+        print(f"\n[{col}]")
+        print(f"원래 결측 행: {missing_mask.sum():,}개")
+        print(f"대체된 행: {n_filled:,}개")
+        print(f"남은 결측 행: {n_remaining:,}개")
+
+    # 4. CSV 저장
+    df.to_csv(
+        PROC / "final_structured_data_trading_fts_filled.csv",
+        index=False,
+        encoding="utf-8-sig"
+    )
+
+    return df
+
+
 def filter_data_by_date(
     df,
     start_date,
@@ -3270,27 +4577,14 @@ def clean_structured_v2(df: pd.DataFrame) -> pd.DataFrame:
 # 6. Pipelines
 # ============================================================
 
-def investor_collect_pipeline(base_df: pd.DataFrame) -> pd.DataFrame:
+def investor_collect_join_pipeline(base_df: pd.DataFrame) -> pd.DataFrame:
 
-    investor_df, failed_investor_df = collect_monthly_investor_data(
-        ticker_df=base_df,
-        start_date="20000101",
-        end_date="20211231",
-        ticker_col="Stock_Code",
-        sleep_sec=1.0,
-        progress_every=50
-    )
-        
-    PROC.mkdir(parents=True, exist_ok=True)
-    investor_df.to_csv(PROC / "investor_revised.csv", index=False, encoding="utf-8-sig")
-    failed_investor_df.to_csv(PROC / "investor_failed_revised.csv",
-                              index=False, encoding="utf-8-sig")
-    print(investor_df.head())
-
-    return investor_df
-
-
-def investor_join_pipeline(base_df: pd.DataFrame) -> pd.DataFrame:
+    # collect_monthly_investor_data(
+    #        start_year=2000,
+    #        end_year=2021,
+    #        sleep_sec=2.0,
+    #        resume=False
+    #)
 
     investor_df = load_investor_data_from_local()
     
@@ -3346,7 +4640,7 @@ def investor_join_pipeline(base_df: pd.DataFrame) -> pd.DataFrame:
     print(joined_df[check_cols].isna().mean() * 100)
 
     print(joined_df.head())
-    joined_df.to_csv(PROC / "final_structured_data_investor_revised.csv",
+    joined_df.to_csv(PROC / "final_structured_data_investor_revised2.csv",
                          index=False, encoding="utf-8-sig")
 
     return joined_df
@@ -3364,7 +4658,13 @@ def risk_free_rate_join_pipeline(base_df: pd.DataFrame) -> pd.DataFrame:
 
 def pbr_collect_pipeline(input_df: pd.DataFrame) -> pd.DataFrame:
 
-    pbr_df = collect_pbr_bps(input_df, start_year=2000, end_year=2021)
+    pbr_df = collect_pbr_bps(
+        df=input_df,
+        start_year=2000,
+        end_year=2021,
+        sleep_sec=1.0,
+        max_consecutive_failures=1
+    )
     pbr_df.to_csv(PROC / "pbr.csv", index=False, encoding="utf-8-sig")
 
     print(pbr_df.head())
@@ -3382,38 +4682,19 @@ def pbr_join_pipeline(input_df: pd.DataFrame) -> pd.DataFrame:
     return joined_df
 
 
-def feature_calculation_pipeline():
+def trading_collect_join_pipeline():
 
-    base_df = pd.read_csv(PROC / "joined_investor_beta_pbr.csv")
-    calculate_momentum(
-        base_df = base_df,
-        min_months = 8,
-        output_path = PROC / "joined_ivst_beta_pbr_mmt.csv"
-    )
-    
-    base_df = pd.read_csv(PROC / "joined_ivst_beta_pbr_mmt.csv")
-    calculate_volatility_12m(
-        base_df = base_df,
-        min_obs = 9,
-        save_path = PROC / "joined_ivst_beta_pbr_mmt_vol.csv"
-    )
-    
-    base_df = pd.read_csv(PROC / "joined_ivst_beta_pbr_mmt_vol.csv")
-    calculate_target(base_df)
-    
-    base_df = pd.read_csv(PROC / "final_structured_data_raw.csv")
-    calculate_shares_outstanding_growth(base_df, max_fill_months=3)
+    # collect_monthly_trading_data(
+    #        start_year=2011,
+    #        end_year=2021,
+    #        sleep_sec=1.0,
+    #        max_retries=1,
+    #        output_path=PROC / "monthly_trading_2011_2021.csv"
+    # )
 
     base_df = pd.read_csv(
-        PROC / "final_structured_data_with_shares_growth.csv",
+        PROC / "final_structured_data_investor_revised2.csv",
         dtype={"Stock_Code": "string"}
-    )
-    
-    calculate_market_beta_24m(
-        input_df = base_df,
-        output_file=PROC / "final_structured_data_beta_corrected.csv",
-        window=24,
-        min_periods=12
     )
 
     base_df = pd.read_csv(
@@ -3479,6 +4760,7 @@ def data_cleaning_pipeline(base_df: pd.DataFrame) -> pd.DataFrame:
                                   PROC / "final_structured_data.csv")
         
     generate_quality_report(base_df)
+    join_trading_data(base_df)
 
 
 def structured_v2_pipeline() -> pd.DataFrame:
@@ -3560,6 +4842,156 @@ def main():
             + "\n  (또는 드라이브의 final_structured_data_v2.csv를 data/processed에 넣으면 이 단계를 건너뛴다)"
         )
     structured_v2_pipeline()
+
+def feature_calculation_pipeline():
+
+    # base_df = pd.read_csv(PROC / "joined_investor_beta_pbr.csv")
+    # calculate_momentum(
+    #    base_df = base_df,
+    #    min_months = 8,
+    #    output_path = PROC / "joined_ivst_beta_pbr_mmt.csv"
+    # )
+    
+    # base_df = pd.read_csv(PROC / "joined_ivst_beta_pbr_mmt.csv")
+    # calculate_volatility_12m(
+    #    base_df = base_df,
+    #    min_obs = 9,
+    #    save_path = PROC / "joined_ivst_beta_pbr_mmt_vol.csv"
+    # )
+    
+    # base_df = pd.read_csv(PROC / "joined_ivst_beta_pbr_mmt_vol.csv")
+    # calculate_target(base_df)
+    
+    # base_df = pd.read_csv(PROC / "final_structured_data_raw.csv")
+    # calculate_shares_outstanding_growth(base_df, max_fill_months=3)
+
+    # base_df = pd.read_csv(
+    #    PROC / "final_structured_data_with_shares_growth.csv",
+    #    dtype={"Stock_Code": "string"}
+    # )
+    
+    #calculate_market_beta_24m(
+    #    input_df = base_df,
+    #    output_file=PROC / "final_structured_data_beta_corrected.csv",
+    #    window=24,
+    #    min_periods=12
+    # )
+
+    # base_df = pd.read_csv(
+    #        PROC / "final_structured_data_beta_corrected.csv",
+    #        dtype={"Stock_Code": "string"}
+    # )
+    
+    # calculate_idiosyncratic_volatility_24m(
+    #    input_df=base_df,
+    #    output_file=PROC / "final_structured_data_with_ivol.csv",
+    #    window=24,
+    #    min_periods=12
+    # )
+
+    # base_df = pd.read_csv(
+    #        PROC / "final_structured_data_with_ivol.csv",
+    #        dtype={"Stock_Code": "string"}
+    #    )
+    
+    # calculate_momentum_6m(
+    #    base_df=base_df,
+    #    min_months=4,
+    #    output_path=PROC / "final_structured_data_with_mom6.csv"
+    # )
+
+    base_df = pd.read_csv(
+            PROC / "final_structured_data_with_trading.csv",
+            dtype={"Stock_Code": "string"}
+    )
+
+    # 회전율 계산
+    df = calculate_turnover(base_df)
+    
+    # 거래량 급증 계산
+    df = calculate_volume_surge(df, window=3)
+
+    # 월 단위 Amihud 비유동성 계산
+    df = calculate_amihud_illiquidity(df, scale=1e9)
+
+    # 최종 데이터 저장
+    output_path = PROC / "final_structured_data_trading_fts.csv"
+
+    df.to_csv(
+        output_path,
+        index=False,
+        encoding="utf-8-sig"
+    )
+
+    print(f"\n저장 완료: {output_path}")
+    print(f"최종 데이터 크기: {df.shape}")
+
+
+def data_cleaning_pipeline(base_df: pd.DataFrame) -> pd.DataFrame:
+
+    # 1. PBR 수집 오류 처리
+    base_df = handle_pbr_collection_error(base_df)
+        
+    # 2. PBR 결측치 대체
+    base_df = fill_pbr_missing(base_df)
+        
+    # 3. 발행주식수 증가율 결측치 처리
+    base_df = fill_shares_growth_missing(base_df)
+        
+    # 4. 투자자 순매수 비율 결측치 처리
+    base_df = fill_investor_flow_missing(base_df)
+
+    # 5. 거래 관련 파생 변수 결측치 처리
+    base_df = fill_trading_features_missing(base_df)
+        
+    # 6. target 결측 행 제거
+    base_df = drop_missing_target_rows(base_df)
+
+    # 7. 플래그 변수 타입 획일화
+    base_df = convert_bool_to_int(base_df)
+
+    # 8. 플래그 변수 이름 수정
+    base_df = rename_imputation_flags(base_df)
+
+    # 9. 불필요한 컬럼 제거
+    base_df = drop_columns(
+        base_df,
+        columns=[
+            "foreign",
+            "retail",
+            "BPS",
+            "monthly_volume",
+            "monthly_trading_value"
+        ]
+    )
+
+    # 10. 데이터 기간 설정
+    base_df = filter_data_by_date(base_df, "2002-04-01",
+                                  PROC / "final_structured_data.csv")
+        
+    generate_quality_report(base_df)
+
+
+def main():
+
+    # base_df = pd.read_csv(
+    #    PROC / "final_structured_data_investor_revised.csv",
+    #    dtype={"Stock_Code": "string"}
+    # )
+    # investor_collect_join_pipeline(base_df)
+
+    # trading_collect_join_pipeline()
+
+    # feature_calculation_pipeline()
+
+    # base_df = pd.read_csv(
+    #    PROC / "final_structured_data_trading_fts.csv",
+    #    dtype={"Stock_Code": "string"}
+    # )
+    # data_cleaning_pipeline(base_df)
+
+    # save_features()
+    check_output_exists()
 
 
 if __name__ == "__main__":
