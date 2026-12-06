@@ -7,21 +7,22 @@ cf. articles_clean_100.csv 은 이미 이 코드로 처리가 된 코드임.
   를 하고, 남은 기사를 출력폴더의 deduped_names.pkl 에 저장한다.
   회사 목록의 기간(first_month, last_month)만 고친 뒤 다시 돌리면 이 파일을 읽어서 빨리 끝난다(엑셀을 안 읽는다).
   회사 목록에 새 이름을 넣었다면 deduped_names.pkl 을 지우고 다시 돌린다.
-  (03_text_features.py, company_list.csv 는 이 파일과 같은 폴더에 있어야 한다)
+  정리 함수는 같은 폴더의 news_clean.py, 회사 목록은 Quant/tables/company_list.csv(12/4 최종본)를 쓴다.
+  다른 회사 목록을 쓰려면 환경변수 COMPANY_LIST=경로
 주의: 결과 파일에는 기사 제목·본문이 들어 있으니 깃에 올리지 말고 드라이브에만 둔다.
-월말 기준일은 '평일'로 임시 계산한다(공휴일 반영 전)."""
-import sys, os, re, gc, glob, warnings, importlib.util
+월말 기준일은 '마지막 평일'로 계산한다 (동결 규칙, 영섭_테마스크리닝.py와 같음)."""
+import sys, os, re, gc, glob, warnings
 import pandas as pd
+
+here = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, here)
+import news_clean as m  # noqa: E402  정리 함수 (예전 03_text_features.py)
 
 raw_dir = os.path.abspath(sys.argv[1])
 out = os.path.abspath(sys.argv[2] if len(sys.argv) > 2 else "out")
-here = os.path.dirname(os.path.abspath(__file__)); os.chdir(here)
-if not os.path.exists("config.yaml"):
-    open("config.yaml", "w").write("data_dir: ./data\ntext_model: snunlp/KR-FinBert-SC\n")
-spec = importlib.util.spec_from_file_location("t03", "03_text_features.py")
-m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
 os.makedirs(out, exist_ok=True)
-nd = m.load_name_dict("company_list.csv")
+company_list = os.environ.get("COMPANY_LIST", os.path.join(here, "..", "..", "tables", "company_list.csv"))
+nd = m.load_name_dict(company_list)
 
 COLS = {"일자": "date", "언론사": "outlet", "제목": "title", "본문": "body", "분석제외 여부": "excluded_flag"}
 

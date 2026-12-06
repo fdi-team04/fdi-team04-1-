@@ -1,16 +1,18 @@
-# 프로젝트 공통 설정: 모든 src 파일이 여기서 읽음
+# 프로젝트 공통 설정: 모든 src 파일이 여기서 읽음 (경로는 Quant 폴더 기준. data_dir 아래 경로는 data_dir 기준)
 periods:   # 수익률(자료) 달 기준. 행(month)의 target은 다음 달 수익률이라 2021-12 행부터 test에 속한다(04 TEST_ROW)
   warmup: ["2000-01", "2000-12"]
   train:  ["2001-01", "2021-12"]
   valid:  ["2011-01", "2021-12"]   # train 안에서 IC를 계산하는 구간 (검증 행: 2011-01 ~ 2021-11)
   test:   ["2022-01", "2025-12"]
 data_dir: ./data            # docker-compose에서 연결한 경로
-provided_dir: Project       # 배포 18개 파일 폴더 (data_dir 기준). 01·03이 읽는다
-articles: [processed/articles_clean.csv]   # 03 입력: 아영 정리 기사(data_dir 기준). 2022–2025분이 생기면 목록에 추가
-tp_table: raw/Structured/tp_monthly.csv    # 03 출력 = 03b 입력: 목표가 상향 종목·월 표 (data_dir 기준, 원문 없음)
-structured: processed/final_structured_data_v2.csv   # 03b 입력: 정형 v2 (02 출력. 없으면 02가 만든다)
-model_input: processed/model_input.csv     # 04·06 입력: 예원 합친 파일(v2 정형 + tp_up + news_missing). v2만 적으면 정형 단계(0~3)만 돈다
+provided_dir: Project       # 배포 18개 파일 폴더 (data_dir 기준). 01이 읽는다
+features: processed/features.parquet             # 02 출력 = 03 입력: 정형 2002-04 ~ 2021-11 (data_dir 기준)
+test_features: processed/test_features.parquet   # 02 출력 = 03 입력: 정형 2021-12 ~ 2025-12 (없으면 train만)
+news_train: tables/목표가상향_변수_합치기용.csv     # 03 입력: 영섭 2단계 tp 표 2001-01 ~ 2021-12 (Quant 기준, 원문 없음)
+news_test: tables/목표가상향_변수_2022이후.csv      # 03 입력: 영섭 2단계 tp 표 2022-01 ~ (2022 이후 행이 있으면 꼭 필요)
+model_input: processed/model_input.parquet       # 03 출력 = 04·06 입력: 정형 + 뉴스 (data_dir 기준)
+model_dir: models                                # 04 --freeze 출력 = --final 입력: 동결 모델·해시 (Quant 기준, git에 올림)
 seed: 42
-tables_dir: tables                 # 저장소에 올리는 작은 표: 마지막 거래일 (원문 없음)
-xgb: {n_estimators: 300, max_depth: 4, learning_rate: 0.05, subsample: 0.8}
-test_refit: yearly                 # 교수님 답변 후 확정
+tables_dir: tables                 # 저장소에 올리는 작은 표 (원문 없음)
+xgb: {n_estimators: 300, max_depth: 4, learning_rate: 0.05, subsample: 0.8, tree_method: hist}
+test_refit: none                   # 동결 문서(12/2): 한 번 학습한 모델로 test·2026 예측, 재학습 없음

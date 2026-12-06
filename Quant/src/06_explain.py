@@ -1,6 +1,6 @@
 """[06] 방향 확인과 해석: 정형 변수 방향, 목표가 상향(H3)·개인 매수(H4)·규모별 효과, SHAP
 
-입력  data/processed/model_input.csv (config의 model_input) → 04의 prepare로 월별 순위 변환
+입력  data/processed/model_input.parquet (config의 model_input, 03 출력) → 04의 prepare로 월별 순위 변환
 출력  data/processed/explain_fm.csv     Fama-MacBeth 계수(%p)·t값 (analysis 열로 분석 구분)
       data/processed/explain_shap.csv   변수별 평균 |SHAP|(중요도)와 방향
       data/processed/explain_shap.png
