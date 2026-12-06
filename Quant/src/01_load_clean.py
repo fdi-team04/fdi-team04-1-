@@ -1,10 +1,10 @@
 """[01] 배포 데이터 불러오기·결합·시점 정렬   담당: A
 
-입력  data/Project/  (config의 provided_dir. 배포 18개 파일 중 warmup·train만 읽는다, 행=월 열=6자리 종목코드)
-      폴더에 파일이 없으면 드라이브 공개 폴더에서 받는다 (gdown)
-출력  data/processed/panel.parquet  (long 형식: month, code, ret, me, ...)
-형식  month = "YYYY-MM" 문자열, code = 6자리 문자열, 값 컬럼은 float64
-실행  panel.parquet가 이미 있으면 건너뛴다. 다시 만들려면 지우고 돌리거나 `python src/01_load_clean.py --rebuild`
+입력  data/Project/  (config의 provided_dir. 배포 18개 파일 = warmup·train 12개 + test 6개, 행=월 열=6자리 종목코드)
+      warmup·train 파일이 없으면 드라이브 공개 폴더에서 받는다 (gdown)
+출력  data/processed/panel.parquet       warmup·train (2000-01 ~ 2021-12, long 형식: Month, Stock_Code, 값 6개)
+      data/processed/test_panel.parquet  test (2022-01 ~ 2025-12, 같은 형식. test 파일 6개가 있을 때만)
+실행  두 파일 중 없는 것만 만든다. 다시 만들려면 `python src/01_load_clean.py --rebuild`
 """
 
 from pathlib import Path
@@ -63,6 +63,15 @@ def load_provided_file_names() -> list[str]:
             if "warmup" in f.stem.lower() or "train" in f.stem.lower()]
 
 
+def load_provided_test_data_from_local() -> dict[str, pd.DataFrame]:
+    """test 배포 파일 6개를 읽는다. 파일 이름 순서로 읽어 운영체제마다 열 순서가 달라지지 않게 한다."""
+    return {
+        file.stem: pd.read_csv(file, encoding="utf-8-sig")
+        for file in sorted(RAW.glob("*.csv"))
+        if "test" in file.stem.lower()
+    }
+
+
 def load_long_data_from_local() -> pd.DataFrame:
 
     long_file = PROC / "panel.parquet"
@@ -72,9 +81,32 @@ def load_long_data_from_local() -> pd.DataFrame:
     return pd.read_parquet(long_file)
 
 
+def load_test_long_data_from_local() -> pd.DataFrame:
+
+    long_file = PROC / "test_panel.parquet"
+    if not long_file.exists():
+        raise FileNotFoundError(f"{long_file} does not exist. Please run the data processing pipeline first.")
+    
+    return pd.read_parquet(long_file)
+
+
 def check_output_exists() -> None:
     """01 단계의 출력 데이터 존재 여부를 확인한다."""
     output_file = PROC / "panel.parquet"
+
+    if not output_file.is_file():
+        raise FileNotFoundError(
+            f"[01_load_clean.py] Output 데이터가 존재하지 않습니다: {output_file}\n"
+            "데이터 처리를 완료해주세요."
+        )
+
+    print(f"[01_load_clean.py] Output 데이터 확인 완료: {output_file}")
+    print("[01_load_clean.py] 데이터 처리 과정 생략")
+
+
+def check_test_output_exists() -> None:
+    """01 단계의 출력 데이터 존재 여부를 확인한다."""
+    output_file = PROC / "test_panel.parquet"
 
     if not output_file.is_file():
         raise FileNotFoundError(
@@ -157,6 +189,25 @@ def rename_dict_keys(
         raise ValueError(f"지원하지 않는 데이터 종류입니다: {data_type}")
 
     rename_map = rename_maps[data_type]
+
+    return {
+        rename_map.get(key, key): value
+        for key, value in df_dict.items()
+    }
+
+
+def rename_dict_keys_for_test_data(
+    df_dict: dict[str, pd.DataFrame],
+) -> dict[str, pd.DataFrame]:
+
+    rename_map = {
+        "test_2022_2025__adjusted_monthly_return": "adjusted_monthly_return",
+        "test_2022_2025__company_name": "company_name",
+        "test_2022_2025__isin": "isin",
+        "test_2022_2025__raw_month_end_market_cap": "market_cap",
+        "test_2022_2025__raw_month_end_price": "end_price",
+        "test_2022_2025__raw_month_end_shares_outstanding": "shares_outstanding",
+    }
 
     return {
         rename_map.get(key, key): value
@@ -253,6 +304,9 @@ def check_duplicate_records(
     Output:
         중복 키에 해당하는 모든 행
     """
+    print(f"전체 데이터 행(Row) 개수: {df.shape[0]}")
+    print(f"전체 데이터 열(Column) 개수: {df.shape[1]}")
+
     key_columns = ["Month", "Stock_Code"]
     missing_columns = [column for column in key_columns if column not in df.columns]
     if missing_columns:
@@ -648,15 +702,58 @@ def eda_pipeline(warmup_train_long: pd.DataFrame) -> None:
     show_monthly_return_trend(warmup_train_long)
 
 
+def long_data_pipeline_for_test_data() -> pd.DataFrame:
+
+    provided_data = load_provided_test_data_from_local()
+    test_dict = rename_dict_keys_for_test_data(provided_data)
+    test_long = convert_to_long(test_dict)
+    
+    duplicate_records = check_duplicate_records(test_long)
+    if not duplicate_records.empty:
+        print(duplicate_records)
+
+    check_missing_values(test_long)
+
+    PROC.mkdir(parents=True, exist_ok=True)
+
+    test_long.to_parquet(
+        PROC / "test_panel.parquet",
+        index=False
+    )
+
+    test_long.to_csv(
+        PROC / "test_long.csv",
+        index=False,
+        encoding="utf-8-sig"
+    )
+
+    return test_long
+
+
 def main():
 
-    # EDA 그림이 필요하면: eda_pipeline(load_long_data_from_local())
-    if (PROC / "panel.parquet").is_file() and "--rebuild" not in sys.argv:
-        print(f"[01] {PROC / 'panel.parquet'} 있음 → 건너뜀 (다시 만들려면 --rebuild)")
-        return
+    """panel.parquet·test_panel.parquet 중 없는 것만 만든다. --rebuild면 둘 다 다시 만든다.
 
-    long_data_pipeline()  # combine_and_save_long_data가 panel.parquet를 저장한다
-    print(f"[01] {PROC / 'panel.parquet'} 저장")
+    EDA 그림이 필요하면: eda_pipeline(load_long_data_from_local())
+    """
+    rebuild = "--rebuild" in sys.argv
+
+    panel = PROC / "panel.parquet"
+    if panel.is_file() and not rebuild:
+        print(f"[01] {panel} 있음 → 건너뜀 (다시 만들려면 --rebuild)")
+    else:
+        long_data_pipeline()  # combine_and_save_long_data가 panel.parquet를 저장한다
+        print(f"[01] {panel} 저장")
+
+    test_panel = PROC / "test_panel.parquet"
+    n_test = len(load_provided_test_data_from_local()) if RAW.is_dir() else 0
+    if test_panel.is_file() and not rebuild:
+        print(f"[01] {test_panel} 있음 → 건너뜀 (다시 만들려면 --rebuild)")
+    elif n_test == 6:
+        long_data_pipeline_for_test_data()
+        print(f"[01] {test_panel} 저장")
+    else:
+        print(f"[01] {RAW}에 test 배포 파일이 {n_test}/6개라 test_panel.parquet은 만들지 않는다 (train만 진행)")
 
 
 if __name__ == "__main__":

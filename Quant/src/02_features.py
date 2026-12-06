@@ -55,7 +55,18 @@ def load_long_data_from_local() -> pd.DataFrame:
     return pd.read_parquet(long_file)
 
 
+def load_test_long_data_from_local() -> pd.DataFrame:
+
+    test_long_file = PROC / "test_panel.parquet"
+    if not test_long_file.exists():
+        raise FileNotFoundError(f"{test_long_file} does not exist. Please run the data processing pipeline first.")
+    
+    return pd.read_parquet(test_long_file)
+
+
 def load_risk_free_rate_from_local() -> pd.DataFrame:
+
+    # CD 91일물 금리 데이터는 수동으로 수집되었으므로 수집 코드가 존재하지 않는다.
     
     risk_free_file = PROC / "RiskFree_Rate_CD91.csv"
     if not risk_free_file.exists():
@@ -64,18 +75,50 @@ def load_risk_free_rate_from_local() -> pd.DataFrame:
     return pd.read_csv(risk_free_file)
 
 
-def load_pbr_data_from_local() -> pd.DataFrame:
+def load_pbr_data_from_local(
+    file_path=PROC / "pbr.csv"
+) -> pd.DataFrame:
 
-    pbr_file = PROC / "pbr.csv"
+    file_path = Path(file_path)
+
+    if not file_path.exists():
+        raise FileNotFoundError(
+            f"{file_path} does not exist."
+        )
+
+    return pd.read_csv(
+        file_path,
+        dtype={"Stock_Code": "string"}
+    )
+
+
+def load_test_pbr_data_from_local() -> pd.DataFrame:
+
+    pbr_file = PROC / "pbr_2022_2025.csv"
     if not pbr_file.exists():
         raise FileNotFoundError(f"{pbr_file} does not exist. Please run the PBR data collection pipeline first.")
     
-    return pd.read_csv(pbr_file)
+    return pd.read_csv(
+        pbr_file,
+        dtype={"Stock_Code": "string"}
+    )
 
 
 def load_investor_data_from_local() -> pd.DataFrame:
 
     investor_file = PROC / "monthly_investor_kospi_2000_2021.csv"
+    if not investor_file.exists():
+        raise FileNotFoundError(f"{investor_file} does not exist. Please run the investor data collection pipeline first.")
+    
+    return pd.read_csv(
+        investor_file,
+        dtype={"ticker": "string"}
+    )
+
+
+def load_test_investor_data_from_local() -> pd.DataFrame:
+
+    investor_file = PROC / "monthly_investor_kospi_2022_2025.csv"
     if not investor_file.exists():
         raise FileNotFoundError(f"{investor_file} does not exist. Please run the investor data collection pipeline first.")
     
@@ -97,13 +140,25 @@ def load_trading_data_from_local() -> pd.DataFrame:
     )
 
 
+def load_test_trading_data_from_local() -> pd.DataFrame:
+
+    trading_file = PROC / "monthly_trading_2022_2025.csv"
+    if not trading_file.exists():
+        raise FileNotFoundError(f"{trading_file} does not exist. Please run the trading data collection pipeline first.")
+    
+    return pd.read_csv(
+        trading_file,
+        dtype={"Stock_Code": "string"}
+    )
+
+
 def collect_pbr_bps(
     df,
     start_year=2000,
     end_year=2021,
     sleep_sec=1.0,
     max_consecutive_failures=1
-):
+) -> pd.DataFrame:
     """
     기존 DataFrame의 Stock_Code에서 고유 종목 코드를 추출하고,
     매월 마지막에서 두 번째 한국 거래일의 PBR, BPS를 수집한다.
@@ -1649,21 +1704,18 @@ def collect_monthly_trading_data(
     return monthly_df
 
 
-def save_features() -> None:
+def save_features(input_path: Path, output_path: Path) -> None:
     """최종 정형 데이터셋을 02 단계의 출력 파일로 저장한다."""
 
-    input_file = PROC / "final_structured_data.csv"
-    output_file = PROC / "features.parquet"
-
-    if not input_file.is_file():
+    if not input_path.is_file():
         raise FileNotFoundError(
-            f"[02_features.py] 최종 정형 데이터가 존재하지 않습니다: {input_file}\n"
+            f"[02_features.py] 최종 정형 데이터가 존재하지 않습니다: {input_path}\n"
             "데이터 처리를 완료해주세요."
         )
 
     # 최종 정형 데이터 불러오기
     df = pd.read_csv(
-        input_file,
+        input_path,
         dtype={"Stock_Code": str}
     )
 
@@ -1676,9 +1728,9 @@ def save_features() -> None:
     })
 
     # Parquet 형식으로 저장
-    df.to_parquet(output_file, index=False)
+    df.to_parquet(output_path, index=False)
 
-    print(f"[02_features.py] 출력 데이터 저장 완료: {output_file}")
+    print(f"[02_features.py] 출력 데이터 저장 완료: {output_path}")
     print(f"[02_features.py] 데이터 크기: {df.shape}")
 
 
@@ -1696,22 +1748,36 @@ def check_output_exists() -> None:
     print("[02_features.py] 데이터 처리 과정 생략")
 
 
+def check_test_output_exists() -> None:
+    """02 단계의 테스트 기간 출력 데이터 존재 여부를 확인한다."""
+    test_output_file = PROC / "test_features.parquet"
+
+    if not test_output_file.is_file():
+        raise FileNotFoundError(
+            f"[02_features.py] 테스트 기간 Output 데이터가 존재하지 않습니다: {test_output_file}\n"
+            "데이터 처리를 완료해주세요."
+        )
+
+    print(f"[02_features.py] 테스트 기간 Output 데이터 확인 완료: {test_output_file}")
+    print("[02_features.py] 데이터 처리 과정 생략")
+
+
 # ============================================================
 # 2. Standardize and join external data
 # ============================================================
 
 def join_investor_data(
-    distributed_df: pd.DataFrame,
+    base_df: pd.DataFrame,
     investor_df: pd.DataFrame,
 ) -> pd.DataFrame:
     """Join investor data by month and stock code without dropping either side's rows."""
 
-    if not isinstance(distributed_df, pd.DataFrame):
-        raise TypeError("distributed_df는 pandas DataFrame이어야 합니다.")
+    if not isinstance(base_df, pd.DataFrame):
+        raise TypeError("base_df는 pandas DataFrame이어야 합니다.")
     if not isinstance(investor_df, pd.DataFrame):
         raise TypeError("investor_df는 pandas DataFrame이어야 합니다.")
 
-    distributed = distributed_df.copy()
+    base = base_df.copy()
     investor = investor_df.copy()
 
     # Investor data collected by get_monthly_investor_data uses these column names.
@@ -1724,7 +1790,7 @@ def join_investor_data(
 
     key_cols = ["Month", "Stock_Code"]
     for frame_name, frame in (
-        ("distributed_df", distributed),
+        ("base_df", base),
         ("investor_df", investor),
     ):
         missing_cols = [col for col in key_cols if col not in frame.columns]
@@ -1746,7 +1812,7 @@ def join_investor_data(
         stock_codes.loc[numeric_codes] = stock_codes.loc[numeric_codes].str.zfill(6)
         frame["Stock_Code"] = stock_codes
 
-    return distributed.merge(
+    return base.merge(
         investor,
         on=key_cols,
         how="left",
@@ -1756,17 +1822,17 @@ def join_investor_data(
 
 
 def join_risk_free_rate(
-    joined_investor_df: pd.DataFrame,  
+    base_df: pd.DataFrame,  
     risk_free_df: pd.DataFrame
 ) -> pd.DataFrame:
     """Join risk-free rate data."""
 
-    if not isinstance(joined_investor_df, pd.DataFrame):
-        raise TypeError("joined_investor_df는 pandas DataFrame이어야 합니다.")
+    if not isinstance(base_df, pd.DataFrame):
+        raise TypeError("base_df는 pandas DataFrame이어야 합니다.")
     if not isinstance(risk_free_df, pd.DataFrame):
         raise TypeError("risk_free_df는 pandas DataFrame이어야 합니다.")
-    if "Month" not in joined_investor_df.columns:
-        raise ValueError("joined_investor_df에 'Month' 컬럼이 없습니다.")
+    if "Month" not in base_df.columns:
+        raise ValueError("base_df에 'Month' 컬럼이 없습니다.")
     if len(risk_free_df.columns) < 2:
         raise ValueError("risk_free_df에는 최소 2개의 컬럼이 필요합니다.")
 
@@ -1778,7 +1844,7 @@ def join_risk_free_rate(
         }
     )
 
-    joined_investor = joined_investor_df.copy()
+    base = base_df.copy()
 
     def normalize_month(months: pd.Series) -> pd.Series:
         month_strings = months.astype("string").str.strip()
@@ -1795,10 +1861,10 @@ def join_risk_free_rate(
         )
         return normalized.dt.to_period("M").dt.to_timestamp()
 
-    joined_investor["Month"] = normalize_month(joined_investor["Month"])
+    base["Month"] = normalize_month(base["Month"])
     risk_free["Month"] = normalize_month(risk_free["Month"])
 
-    return joined_investor.merge(
+    return base.merge(
         risk_free,
         on="Month",
         how="left",
@@ -1807,13 +1873,12 @@ def join_risk_free_rate(
     )
 
 
-def join_pbr(input_df: pd.DataFrame) -> pd.DataFrame:
+def join_pbr(input_df: pd.DataFrame, pbr_df: pd.DataFrame) -> pd.DataFrame:
     """Join locally collected PBR/BPS data without dropping rows from either input."""
 
     if not isinstance(input_df, pd.DataFrame):
         raise TypeError("input_df는 pandas DataFrame이어야 합니다.")
 
-    pbr_df = load_pbr_data_from_local()
     if not isinstance(pbr_df, pd.DataFrame):
         raise TypeError("pbr.csv 데이터는 pandas DataFrame이어야 합니다.")
 
@@ -3323,7 +3388,8 @@ def calculate_idiosyncratic_volatility_24m(
     return result
 
 
-def calculate_shares_outstanding_growth(df, max_fill_months=3):
+def calculate_shares_outstanding_growth(df, max_fill_months=3,
+                                        save_path=PROC / "train_shares_growth.csv"):
     """
     종목별 12개월 발행주식수 로그 증가율 계산.
 
@@ -3409,7 +3475,7 @@ def calculate_shares_outstanding_growth(df, max_fill_months=3):
 
     # 새로운 변수가 추가된 데이터셋 CSV 저장
     df.to_csv(
-        PROC / "final_structured_data_with_shares_growth.csv",
+        save_path,
         index=False,
         encoding="utf-8-sig"
     )
@@ -4116,7 +4182,7 @@ def drop_missing_target_rows(df: pd.DataFrame) -> pd.DataFrame:
 
     # CSV 파일 저장
     result.to_csv(
-        PROC / "final_structured_data_target_cleaned.csv",
+        PROC / "structured_data_target_cleaned.csv",
         index=False,
         encoding="utf-8-sig"
     )
@@ -4154,7 +4220,7 @@ def fill_pbr_missing(df: pd.DataFrame) -> pd.DataFrame:
 
     # 6. 처리된 데이터셋 저장
     df.to_csv(
-        PROC / "final_structured_data_pbr_filled.csv",
+        PROC / "structured_data_pbr_filled.csv",
         index=False,
         encoding="utf-8-sig"
     )
@@ -4210,7 +4276,7 @@ def handle_pbr_collection_error(df: pd.DataFrame) -> pd.DataFrame:
 
     # 7. CSV 저장
     df.to_csv(
-        PROC / "final_structured_data_pbr_error_handled.csv",
+        PROC / "structured_data_pbr_error_handled.csv",
         index=False,
         encoding="utf-8-sig"
     )
@@ -4240,7 +4306,7 @@ def fill_shares_growth_missing(df: pd.DataFrame) -> pd.DataFrame:
     df.loc[fill_mask, col] = 0
 
     # 5. CSV 저장
-    df.to_csv(PROC / "final_structured_data_shares_growth_filled.csv",
+    df.to_csv(PROC / "structured_data_shares_growth_filled.csv",
               index=False, encoding="utf-8-sig")
 
     print(f"0으로 대체된 행: {n_filled:,}개")
@@ -4288,7 +4354,7 @@ def fill_investor_flow_missing(df: pd.DataFrame) -> pd.DataFrame:
 
     # 3. CSV 저장
     df.to_csv(
-        PROC / "final_structured_data_investor_flow_filled.csv",
+        PROC / "structured_data_investor_flow_filled.csv",
         index=False,
         encoding="utf-8-sig"
     )
@@ -4347,7 +4413,7 @@ def fill_trading_features_missing(df: pd.DataFrame) -> pd.DataFrame:
 
     # 4. CSV 저장
     df.to_csv(
-        PROC / "final_structured_data_trading_fts_filled.csv",
+        PROC / "structured_data_trading_fts_filled.csv",
         index=False,
         encoding="utf-8-sig"
     )
@@ -4927,7 +4993,8 @@ def feature_calculation_pipeline():
     print(f"최종 데이터 크기: {df.shape}")
 
 
-def data_cleaning_pipeline(base_df: pd.DataFrame) -> pd.DataFrame:
+def data_cleaning_pipeline(base_df: pd.DataFrame, start_date: str,
+                           save_path: Path) -> pd.DataFrame:
 
     # 1. PBR 수집 오류 처리
     base_df = handle_pbr_collection_error(base_df)
@@ -4966,32 +5033,226 @@ def data_cleaning_pipeline(base_df: pd.DataFrame) -> pd.DataFrame:
     )
 
     # 10. 데이터 기간 설정
-    base_df = filter_data_by_date(base_df, "2002-04-01",
-                                  PROC / "final_structured_data.csv")
+    base_df = filter_data_by_date(base_df, start_date, save_path)
         
     generate_quality_report(base_df)
 
 
+def train_data_pipeline_old():
+
+    base_df = pd.read_csv(
+        PROC / "final_structured_data_investor_revised.csv",
+        dtype={"Stock_Code": "string"}
+    )
+    investor_collect_join_pipeline(base_df)
+    
+    trading_collect_join_pipeline()
+    
+    feature_calculation_pipeline()
+    
+    base_df = pd.read_csv(
+        PROC / "final_structured_data_trading_fts.csv",
+        dtype={"Stock_Code": "string"}
+    )
+    data_cleaning_pipeline(base_df, start_date="2002-04-01")
+    
+    save_features()
+    check_output_exists()
+
+
+def train_data_pipeline():
+
+    base_df = load_long_data_from_local()
+
+    # 1. 외부 데이터 수집
+    collect_monthly_investor_data(start_year=2000, end_year=2021, sleep_sec=2.0,
+                                  output_path=PROC / "monthly_investor_kospi_2000_2021.csv",
+                                  resume=False)
+    
+    pbr_df = collect_pbr_bps(base_df, start_year=2000, end_year=2021, sleep_sec=1.0,
+                             max_consecutive_failures=1)
+    pbr_df.to_csv(PROC / "pbr.csv", index=False, encoding="utf-8-sig")
+
+    collect_monthly_trading_data(start_year=2000, end_year=2021, sleep_sec=1.0,
+                                 max_retries=1, output_path=PROC / "monthly_trading_2000_2021.csv")
+
+
+    # 2. 투자자 데이터 Join
+    investor_df = load_investor_data_from_local()
+    joined_df = join_investor_data(base_df, investor_df)
+
+    # 컬럼명 영문으로 통일
+    joined_df = joined_df.rename(columns={
+        "개인": "retail",
+        "외국인": "foreign"
+    })
+        
+    joined_df = add_investor_flow_ratios(joined_df)
+    
+    # Join 결과 검증
+    assert len(joined_df) == len(base_df), "행 수 불일치"
+        
+    assert not joined_df.duplicated(
+        ["Month", "Stock_Code"]
+    ).any(), "종목-월 중복 발생"
+        
+    check_cols = [
+        "retail",
+        "foreign",
+        "retail_to_mcap",
+        "foreign_to_mcap"
+    ]
+        
+    print("\n===== 투자자 데이터 결측률 =====")
+    print(joined_df[check_cols].isna().mean() * 100)
+    
+    print(joined_df.head())
+    joined_df.to_csv(PROC / "train_investor.csv",
+                     index=False, encoding="utf-8-sig")
+
+
+    # 3. 금리 데이터 Join
+    base_df = pd.read_csv(PROC / "train_investor.csv",
+                          dtype={"Stock_Code": "string"})
+    riskfree_df = load_risk_free_rate_from_local()
+
+    joined_df = join_risk_free_rate(base_df, riskfree_df)
+    joined_df.to_csv(PROC / "train_investor_riskfree.csv",
+                     index=False, encoding="utf-8-sig")
+
+
+    # 4. PBR 데이터 Join
+    base_df = pd.read_csv(PROC / "train_investor_riskfree.csv",
+                          dtype={"Stock_Code": "string"})
+    pbr_df = load_pbr_data_from_local()
+    
+    joined_df = join_pbr(base_df, pbr_df)
+    joined_df.to_csv(PROC / "train_investor_riskfree_pbr.csv",
+                     index=False, encoding="utf-8-sig")
+
+
+    # 5. Trading 데이터 Join
+    base_df = pd.read_csv(PROC / "train_investor_riskfree_pbr.csv",
+                          dtype={"Stock_Code": "string"})
+    trading_df = load_trading_data_from_local()
+
+    joined_df = join_trading_data(base_df, trading_df)
+    joined_df.to_csv(PROC / "train_investor_riskfree_pbr_trading.csv",
+                     index=False, encoding="utf-8-sig")
+
+
+    # 6. Momentum 계산
+    base_df = pd.read_csv(PROC / "train_investor_riskfree_pbr_trading.csv",
+                          dtype={"Stock_Code": "string"})
+    calculate_momentum(
+        base_df = base_df,
+        min_months = 8,
+        output_path = PROC / "train_mmt.csv"
+    )
+
+
+    # 7. Volatility 계산
+    base_df = pd.read_csv(PROC / "train_mmt.csv",
+                          dtype={"Stock_Code": "string"})
+    calculate_volatility_12m(
+        base_df = base_df,
+        min_months = 9,
+        output_path = PROC / "train_vol.csv"
+    )
+
+
+    # 8. 주식 증가율 계산
+    base_df = pd.read_csv(PROC / "train_vol.csv",
+                          dtype={"Stock_Code": "string"})
+    calculate_shares_outstanding_growth(base_df, max_fill_months=3,
+                                        save_path=PROC / "train_shares_growth.csv")
+
+
+    # 9. Market Beta 계산
+    base_df = pd.read_csv(PROC / "train_shares_growth.csv", 
+                          dtype={"Stock_Code": "string"})
+    calculate_market_beta_24m(
+        input_df = base_df,
+        output_file=PROC / "train_beta.csv",
+        window=24,
+        min_periods=12
+    )
+
+
+    # 10. Idiosyncratic Volatility 계산
+    base_df = pd.read_csv(PROC / "train_beta.csv", 
+                          dtype={"Stock_Code": "string"})
+    calculate_idiosyncratic_volatility_24m(
+        input_df=base_df,
+        output_file=PROC / "train_ivol.csv",
+        window=24,
+        min_periods=12
+    )
+
+
+    # 11. Momentum 6M 계산
+    base_df = pd.read_csv(PROC / "train_ivol.csv",
+                          dtype={"Stock_Code": "string"})
+    calculate_momentum_6m(
+        base_df=base_df,
+        min_months=4,
+        output_path=PROC / "train_mom6.csv"
+    )
+
+
+    # 12. 회전율 계산
+    base_df = pd.read_csv(PROC / "train_mom6.csv",
+                          dtype={"Stock_Code": "string"})
+    df = calculate_turnover(base_df)
+
+
+    # 13. 거래량 급증 계산
+    df = calculate_volume_surge(df, window=3)
+
+
+    # 14. Amihud 비유동성 계산
+    df = calculate_amihud_illiquidity(df, scale=1e9)
+    
+    output_path = PROC / "train_trading_fts.csv"
+    df.to_csv(
+        output_path,
+        index=False,
+        encoding="utf-8-sig"
+    )
+
+
+    # 15. Target 계산
+    base_df = pd.read_csv(PROC / "train_trading_fts.csv",
+                          dtype={"Stock_Code": "string"})
+    df = calculate_target(base_df, save_path=PROC / "train_all_fts.csv")
+    print(f"최종 데이터 크기: {df.shape}")
+
+
+    # 16. 데이터 정리 및 결측 처리
+    data_cleaning_pipeline(df, start_date="2002-04-01",
+                           save_path=PROC / "final_structured_data.csv")
+
+
+    # 17. 최종 데이터 Parquet으로 저장
+    save_features(input_path=PROC / "final_structured_data.csv",
+                  output_path=PROC / "features.parquet")
+
+
+    # 18. 출력 데이터 존재 여부
+    check_output_exists()
+
+
+def test_data_pipeline():
+    pass
+
+
 def main():
 
-    # base_df = pd.read_csv(
-    #    PROC / "final_structured_data_investor_revised.csv",
-    #    dtype={"Stock_Code": "string"}
-    # )
-    # investor_collect_join_pipeline(base_df)
+    # train_data_pipeline_old()
+    train_data_pipeline()
 
-    # trading_collect_join_pipeline()
+    test_data_pipeline()
 
-    # feature_calculation_pipeline()
-
-    # base_df = pd.read_csv(
-    #    PROC / "final_structured_data_trading_fts.csv",
-    #    dtype={"Stock_Code": "string"}
-    # )
-    # data_cleaning_pipeline(base_df)
-
-    # save_features()
-    check_output_exists()
 
 
 if __name__ == "__main__":
