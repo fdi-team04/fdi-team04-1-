@@ -91,13 +91,16 @@ ctrl + C
 
 ### 준비 2: 뉴스 표 (03 입력)
 
-목표가 표는 `Quant/tables/`에 있다 (기사 원문 없음). 2022 이후 표 `목표가상향_변수_2022이후.csv`는 기사 수집이 끝난 뒤 `src/news/`로 만들어 넣는다. 2022 이후 정형 행이 있는데 이 표가 없으면 03이 멈춘다. 기사부터 다시 만드는 법은 [`docs/news_README.md`](docs/news_README.md).
+목표가 표 2개는 `Quant/tables/`에 있다 (기사 원문 없음): train `목표가상향_변수_합치기용.csv`(2001-01 ~ 2021-12), 2022 이후 `목표가상향_변수_2022이후.csv`(2022-01 ~ 2026-06, 12/8 추가). 2022 이후 정형 행이 있는데 2022이후 표가 없으면 03이 멈춘다. 표를 기사부터 다시 만들 때만 아래 순서를 따른다 (자세한 법은 [`docs/news_README.md`](docs/news_README.md)).
 
 | 순서 | 실행 (`Quant` 폴더) | 결과 |
 |---|---|---|
 | 1 | `python src/news/run_clean3.py <기사 엑셀 폴더> <출력 폴더>` | `articles_clean.csv` (원문 포함), `article_counts_code_month.csv` (종목·월 기사 수, 점검용) |
-| 2 | `python src/news/영섭_테마스크리닝.py <출력 폴더>/articles_clean.csv --start=2022-01 --end=2025-12` | `theme_monthly.csv` (원문 없음) |
-| 3 | `python src/news/영섭_목표가변수_2022이후.py <출력 폴더>/theme_monthly.csv tables 2022-01 2025-12` | `목표가상향_변수_2022이후.csv` → `tables/`로 옮김 |
+| 2 | `python src/news/영섭_테마스크리닝.py <출력 폴더>/articles_clean.csv --start=2022-01 --end=2026-06` | `theme_monthly.csv` (원문 없음) |
+| 3 | `python src/news/영섭_목표가변수_2022이후.py <출력 폴더>/theme_monthly.csv <수집대상 폴더> 2022-01 2026-06` | `목표가상향_변수_2022이후.csv` → `tables/`로 옮김 |
+
+- 2022 이후 기사는 신규 종목이 들어간 회사 목록으로 정리한다: 1번 앞에 `COMPANY_LIST=tables/company_list_최종.csv`를 붙인다 (기본값은 `company_list.csv`).
+- 3번의 `<수집대상 폴더>`는 `수집대상_2022_상위200.csv` ~ `수집대상_2026_상위200.csv`가 있는 폴더다. 이 파일들은 12/8에 git에서 뺐으므로 드라이브에서 받는다 (영섭 작성).
 
 ## 파일 구조
 
@@ -135,11 +138,11 @@ fdi-team04-1-/
     │       ├── match_rules.py, recall_sample.py, dart_fetch2.py   참고용
     │       └── 최종코드_안내_영섭.md
     ├── tables/                      작은 표 (원문 없음, Git에 올림)
-    │   ├── company_list.csv         회사 목록 (12/4 최종)
+    │   ├── company_list.csv         회사 목록 (12/4 최종, run_clean3 기본값)
+    │   ├── company_list_최종.csv     위 목록 + 2022 이후 신규 33종목 (2022 이후 기사 정리용)
     │   ├── 겹치는이름_최종_근거.csv
     │   ├── 목표가상향_변수_합치기용.csv     03 입력 (2001-01 ~ 2021-12)
-    │   ├── 목표가상향_변수_2022이후.csv     03 입력 (⚠ 아직 없음)
-    │   ├── 수집대상_2022_상위200.csv ~ 수집대상_2026_상위200.csv (5개)   2022 이후 tp 표 입력
+    │   ├── 목표가상향_변수_2022이후.csv     03 입력 (2022-01 ~ 2026-06)
     │   └── last_trading_days.csv    (지금 쓰지 않음)
     └── models/                      04 --freeze가 만듦. 동결 커밋에 포함
         ├── xgb_freeze.json          동결 모델
@@ -194,7 +197,7 @@ Quant/data/
 | `Quant/src/05_evaluate.py` | 월별 Spearman IC, 단계 판정 (전체·상위 200) | 아영 |
 | `Quant/src/06_explain.py` | 방향 확인과 해석 (Fama-MacBeth: 정형 9개·H3·H4·규모별, SHAP) | 이안 |
 | `Quant/src/news/` | `run_clean3.py`·`news_clean.py`(기사 정리), `영섭_*.py`·`theme_rules.py`(tp 표), `match_rules.py`, `recall_sample.py`, `dart_fetch2.py` | B |
-| `Quant/tables/` | `company_list.csv`(12/4 최종), `수집대상_2022~2026_상위200.csv`, `목표가상향_변수_합치기용.csv`, `겹치는이름_최종_근거.csv` | B |
+| `Quant/tables/` | `company_list.csv`(12/4 최종), `company_list_최종.csv`(+2022 이후 신규), `목표가상향_변수_합치기용.csv`, `목표가상향_변수_2022이후.csv`, `겹치는이름_최종_근거.csv` | B |
 | `Quant/models/` | 동결 모델과 해시 (`04 --freeze`) | 이안 |
 | `Quant/data/` | `Project/` 배포 18개 파일, `processed/` 외부 자료와 결과 (Git 제외, 각자 드라이브에서 받음) | 각자 |
 | `docs/` | 데이터 흐름(`data_pipeline.md`), 뉴스 변수 안내(`news_README.md`) | 각자 |
@@ -213,8 +216,19 @@ Quant/data/
 1. **검증**: `docker compose run --rm pipeline` → `ic_summary.csv`의 `all valid xgb/5` 평균 IC가 0.097 근처인지 확인 (12/7 로컬 실행 0.0971).
 2. **동결**: `docker compose run --rm pipeline python run_all.py --freeze` → `Quant/models/xgb_freeze.json`과 `freeze_info.json`(학습 행 수·데이터 해시·모델 해시)이 생긴다. 이때 `data/processed/`에 `test_features.parquet`가 없어야 한다 (있으면 03이 2022이후 뉴스 표를 요구하며 멈춘다).
 3. **기록**: `git add Quant/models/` → 커밋 → `git tag model-freeze` → 브랜치와 태그를 push.
-4. **test 준비**: `docker compose run --rm pipeline python run_all.py --all`로 02가 `test_features.parquet`(2021-12 ~ 2025-12)를 만든다. `tables/목표가상향_변수_2022이후.csv`를 넣는다.
+4. **test 준비**: `docker compose run --rm pipeline python run_all.py --all`로 02가 `test_features.parquet`(2021-12 ~ 2025-12)를 만든다. 2022이후 뉴스 표는 `tables/`에 있다.
 5. **최종 예측**: `docker compose run --rm pipeline python run_all.py --final`을 **한 번** 돌린다 → `data/processed/predictions_self_test.csv` (month = 예측 대상 월 2022-01 ~ 2025-12, code, score). 05가 test IC(`ic_test.png`)도 계산한다.
+
+### 동결 기록 (1~3단계 완료, 12/8)
+
+| 항목 | 값 |
+|---|---|
+| 커밋·태그 | `0d492a6` (`model-freeze`), Docker로 학습 |
+| 학습 데이터 | `features.parquet` (드라이브 `01, 02 파일 출력 데이터`, 12/4 버전과 같은 값) + `tables/목표가상향_변수_합치기용.csv` |
+| 학습 행 | 162,578행, 2002-04 ~ 2021-11 |
+| 학습 데이터 해시 (sha256) | `a205a6ce75254f349629369337d9ef8bace5c5ef453b3484a858992d75484fce` |
+| 모델 파일 해시 (sha256) | `212e9e95d101c7cd92b24f6b77b2193dd6393c537839a66530a96c80c3df12aa` |
+| 검증 IC (`all valid xgb/5`) | 0.0971 (2011-01 ~ 2021-11, 131개월) |
 
 `--final`은 저장된 모델이 없거나, 모델 파일·입력 열이 동결 때와 다르면 멈춘다. `--freeze`와 `--final`은 같이 쓸 수 없다.
 

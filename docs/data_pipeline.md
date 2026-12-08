@@ -54,12 +54,12 @@ flowchart TD
         SCR["영섭_테마스크리닝.py<br/>(theme_rules.py)"]
         THM["theme_monthly.csv"]
         TP1["영섭_목표가변수만들기.py"]
-        TP2["영섭_목표가변수_2022이후.py<br/>(tables/수집대상_YYYY_상위200.csv)"]
+        TP2["영섭_목표가변수_2022이후.py<br/>(수집대상_YYYY_상위200.csv, 드라이브)"]
     end
 
     subgraph TBL["tables/ (git에 올림, 원문 없음)"]
         NTR["목표가상향_변수_합치기용.csv<br/>2001-01 ~ 2021-12"]
-        NTE["목표가상향_변수_2022이후.csv<br/>2022-01 ~"]
+        NTE["목표가상향_변수_2022이후.csv<br/>2022-01 ~ 2026-06"]
     end
 
     S01["01_load_clean.py"]
@@ -109,7 +109,7 @@ flowchart TD
 |---|---|---|---|
 | 배포 18개 파일 (warmup·train 12개 + test 6개) | `data/Project/` | 드라이브 공개 폴더. warmup·train이 없으면 01이 gdown으로 받음 | 01 |
 | 목표가 변수 train 표 | `tables/목표가상향_변수_합치기용.csv` | **git에 있음** (영섭 2단계 결과, 49,985행) | 03 |
-| 목표가 변수 2022이후 표 | `tables/목표가상향_변수_2022이후.csv` | ⚠ **아직 git에 없음.** 영섭 2단계 결과를 넣고 커밋 | 03 (2022 이후 행이 있을 때) |
+| 목표가 변수 2022이후 표 | `tables/목표가상향_변수_2022이후.csv` | ✅ git에 있음 (12/8, 2022-01 ~ 2026-06, 10,800행) | 03 (2022 이후 행이 있을 때) |
 
 ### 3-2. 02를 다시 계산할 때만 필요한 것
 
@@ -130,8 +130,8 @@ flowchart TD
 | 자료 | 위치 | 비고 |
 |---|---|---|
 | 빅카인즈 기사 엑셀 | 드라이브 비공개 폴더 | 원문이라 git·제출물에 올리지 않음 |
-| 회사 목록 | `tables/company_list.csv` (git에 있음) | 12/4 최종본. 열: code, name, first_month, last_month, name_first, name_last |
-| 2022~2026 수집 대상 | `tables/수집대상_2022~2026_상위200.csv` (git에 있음) | 전년 12월 말 시총 상위 200 |
+| 회사 목록 | `tables/company_list.csv` (git에 있음), 2022 이후 기사는 `tables/company_list_최종.csv` (`COMPANY_LIST=`로 지정) | 12/4 최종본. 열: code, name, first_month, last_month, name_first, name_last. `_최종`은 2022 이후 신규 33종목 추가 |
+| 2022~2026 수집 대상 | `수집대상_2022~2026_상위200.csv` (12/8 git에서 뺌, 드라이브) | 전년 12월 말 시총 상위 200. 2022이후 tp 표를 다시 만들 때만 필요 |
 | 겹치는 이름 근거 | `tables/겹치는이름_최종_근거.csv` (git에 있음) | 회사명 기간을 정한 근거 (기록용) |
 
 ---
@@ -156,7 +156,7 @@ flowchart TD
 | 1 | `python src/news/run_clean3.py <기사 엑셀 폴더> <출력 폴더>` | 엑셀 + `tables/company_list.csv` → `articles_clean.csv`, `article_counts_code_month.csv`, `deduped_names.pkl` |
 | 2 | `python src/news/영섭_테마스크리닝.py articles_clean.csv` (train) / `… --start=2022-01 --end=2026-06` (2022 이후) | → `theme_monthly.csv` (회사×월 테마별 기사 수, 원문 없음) |
 | 3a | `python src/news/영섭_목표가변수만들기.py theme_monthly.csv <정형 원자료>` | → `목표가상향_변수_합치기용.csv` → `tables/`로 복사. 정형 원자료는 Month·Stock_Code·market_cap·adjusted_monthly_return·target 열이 있는 파일 (02 `--build`가 남기는 `train_all_fts.csv`) |
-| 3b | `python src/news/영섭_목표가변수_2022이후.py theme_monthly.csv tables 2022-01 2026-06` | `tables/수집대상_*` → `목표가상향_변수_2022이후.csv` → `tables/`로 복사 |
+| 3b | `python src/news/영섭_목표가변수_2022이후.py theme_monthly.csv <수집대상 폴더> 2022-01 2026-06` | `수집대상_*` → `목표가상향_변수_2022이후.csv` → `tables/`로 복사 |
 | (참고) | `영섭_수집대상만들기.py`, `recall_sample.py`, `dart_fetch2.py`, `match_rules.py` | 수집 대상 만들기, 재현율 표본, DART 재무(판정에서 제외), 매칭 규칙 v2 |
 
 `src/make_trading_days.py`와 `tables/last_trading_days.csv`(실제 거래일)는 지금 흐름에서 쓰지 않습니다. 동결 규칙의 월 배정은 "마지막 평일"이고, run_clean3와 영섭_테마스크리닝이 평일로 계산합니다.
@@ -228,10 +228,10 @@ flowchart TD
 
 | 항목 | 내용 | 담당 |
 |---|---|---|
-| 2022이후 뉴스 표 | `tables/목표가상향_변수_2022이후.csv`를 넣고 커밋 (없으면 2022 이후 행이 있을 때 03이 멈춤) | 영섭·이안 |
+| 2022이후 뉴스 표 | ✅ 12/8 커밋. 월별 기사 0건 종목이 27~35개로 train(15~21개)보다 많아 수집 누락 점검 권장 | 영섭·이안 |
 | CD91 금리 | ✅ 12/7 확인: 드라이브 `RiskFree_Rate_CD91.csv`가 2000-01 ~ 2025-12 (2026년분은 `RiskFree_Rate_CD91_2026.csv`) | 예원 |
 | 02 계산 설정 | `build_features`는 예원 backup-1206의 호출(베타·고유변동성 최소 12개월)을 따른다. 그런데 고유변동성 함수의 나머지 기본값(원수익률, 자유도 n−2)은 11/26 결정 때 이안이 맞춘 값(최소 18개월 기준)이라 두 설정이 섞여 있다. `--build`로 다시 만들기 전에 어느 쪽인지 정한다. 이미 있는 features.parquet(12/4, IC 0.0971)를 쓰면 영향 없음 | 예원 |
-| 회사 목록 2022 추가분 | `company_list_추가22_2022.csv`는 git에 없음. 2022 기사 정리 때 합쳐 쓸지 확인 | 영섭 |
+| 회사 목록 2022 추가분 | ✅ `company_list_최종.csv`(+33종목)로 12/8 커밋 | 영섭 |
 | 매칭 보정 | `아영_정리보정.py`(match_rules 후처리)는 넣지 않음. 2022 정리 때 쓰면 함께 넣어야 train과 같은 방식 | 아영·영섭 |
 | 제출 형식 | `predictions_self_test.csv` 열(month, code, score)이 공지 형식과 맞는지 확인. 2026 `predictions.csv`는 2026 자료가 생기면 추가 | 이안 |
 | 비교 모델 | 동결 문서 7절 LightGBM·랜덤포레스트 test IC 보고 코드는 아직 없음 | 이안 |
