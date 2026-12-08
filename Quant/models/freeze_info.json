@@ -1,0 +1,40 @@
+{
+  "model_file": "models/xgb_freeze.json",
+  "model_sha256": "212e9e95d101c7cd92b24f6b77b2193dd6393c537839a66530a96c80c3df12aa",
+  "train_rows": 162578,
+  "train_months": [
+    "2002-04",
+    "2021-11"
+  ],
+  "train_data_sha256": "a205a6ce75254f349629369337d9ef8bace5c5ef453b3484a858992d75484fce",
+  "features": [
+    "beta",
+    "size",
+    "bm",
+    "rev",
+    "mom",
+    "vol",
+    "issue",
+    "retail_nb",
+    "foreign_nb",
+    "tp_up",
+    "news_missing",
+    "ivol",
+    "mom6",
+    "beta_missing",
+    "bm_missing",
+    "mom_missing",
+    "vol_missing",
+    "issue_missing"
+  ],
+  "xgb": {
+    "n_estimators": 300,
+    "max_depth": 4,
+    "learning_rate": 0.05,
+    "subsample": 0.8,
+    "tree_method": "hist"
+  },
+  "seed": 42,
+  "test_refit": "none",
+  "created": "2026-12-08T13:41:23"
+}

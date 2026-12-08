@@ -11,7 +11,6 @@ Docker Desktop을 켠 상태에서, 모든 명령은 저장소 맨 위 폴더(`d
 ```bash
 docker compose up --build
 ```
-
 처음에는 Python 패키지를 받느라 몇 분 걸린다. 마지막에 `ERROR` 없이 끝나면 성공이다.
 
 ### 확인
