@@ -45,21 +45,141 @@ ctrl + C
 - 코드 작성용 로컬 Python(conda 등)은 각자 자유다. 버전은 3.11로 맞추고, **보고서에 쓰는 결과는 Docker로 낸다.**
 - Windows에서 실행이 느리면 저장소를 WSL 안(`\\wsl$\Ubuntu\home\...`)에 받으면 빨라진다.
 
-## 구조
+## 실행 순서 (프로젝트 구조)
 
 ```
-Team04/
-├── docker-compose.yml
-├── README.md
-├── docs/        (data_pipeline.md: 데이터 흐름·중간 파일·구조도)
-└── Quant/
-    ├── Dockerfile  requirements.txt  config.yaml  run_all.py
-    ├── src/         01 ~ 06 (run_all이 실행)
-    │   └── news/    기사 정리·tp 표 만들기 (run_all 밖, 한 번)
-    ├── tables/      저장소에 올리는 작은 표: 회사 목록, 수집 대상, 목표가 변수 (원문 없음)
-    ├── models/      동결 모델·해시 (04 --freeze)
-    └── data/        (Git 제외)
+준비 (사람이 한 번) → 01 → 02 → 03 → 04 → 05 → 06 → 동결 (--freeze) → 최종 예측 (--final, 한 번)
 ```
+
+- **준비**: 드라이브에서 `data/`에 자료를 넣고, 뉴스 표(`tables/`)를 만든다. `run_all.py` 밖에서 한 번 한다.
+- **01 ~ 06**: `run_all.py`가 `src/0*.py`를 파일 이름 순서대로 실행한다. 결과가 이미 있는 01·02는 건너뛴다.
+- **동결 → 최종 예측**: 아래 "동결과 최종 예측" 참고.
+
+### 실행 명령
+
+| Docker (저장소 맨 위 폴더) | 로컬 (`Quant` 폴더) | 도는 단계 | 언제 |
+|---|---|---|---|
+| `docker compose run --rm pipeline` | `python run_all.py` | 03 → 06 | 평소 (정형·뉴스 표가 있을 때) |
+| `docker compose run --rm pipeline python run_all.py --all` | `python run_all.py --all` | 01 → 06 | 배포 데이터부터, 또는 `test_features.parquet`를 만들 때 |
+| `docker compose run --rm pipeline python run_all.py --freeze` | `python run_all.py --freeze` | 03 → 06 + 동결 모델 저장 | 동결할 때 한 번 |
+| `docker compose run --rm pipeline python run_all.py --final` | `python run_all.py --final` | 03 → 06 + test 예측 | 동결 커밋·태그 **뒤에** 한 번 |
+
+옵션은 각 단계에 그대로 전달된다 (`--all --rebuild`이면 01을 다시 만들고, `--all --build`이면 02를 다시 계산). 보고서에 쓰는 결과는 Docker로 낸다.
+
+### 단계별 입력 → 출력
+
+파일은 `Quant/data/processed/` 기준이다.
+
+| 순서 | 파일 | 읽는 것 | 만드는 것 | 건너뛰기·옵션 |
+|---|---|---|---|---|
+| 01 | `src/01_load_clean.py` | `data/Project/` 배포 18개 | `panel.parquet` (warmup·train), `test_panel.parquet` (test) | 있으면 건너뜀. `--rebuild`로 다시 |
+| 02 | `src/02_features.py` | panel·test_panel + 외부 자료 7개 | `features.parquet` (2002-04 ~ 2021-11), `test_features.parquet` (2021-12 ~ 2025-12) | 있으면 건너뜀 (없는 것만 만듦). `--build` 다시 계산, `--collect` KRX 수집 |
+| 03 | `src/03_join_news.py` | 정형 2개 + `tables/` 목표가 표 2개 | `model_input.parquet` | 2022 이후 행이 있는데 2022이후 뉴스 표가 없으면 멈춤 |
+| 04 | `src/04_model.py` | `model_input.parquet` | `predictions.parquet` (검증 IC) / `--freeze`: `Quant/models/` / `--final`: `predictions_self_test.csv` | 필요한 열이 없으면 멈춤 |
+| 05 | `src/05_evaluate.py` | `predictions.parquet` | `ic_monthly.csv`, `ic_summary.csv`, `ic_by_year.csv`, `ic_judge.csv`, `ic_valid.png` (`--final` 뒤 `ic_test.png`) | |
+| 06 | `src/06_explain.py` | `model_input.parquet` | `explain_fm.csv`, `explain_shap.csv`, `explain_shap.png` | test 행은 쓰지 않음 |
+
+자세한 중간 파일·구조도·결측 규칙은 [`docs/data_pipeline.md`](docs/data_pipeline.md)에 있다.
+
+### 준비 1: 외부 자료 (02 입력)
+
+배포 데이터만으로는 02를 계산할 수 없다. 아래 자료는 Docker 밖에서 한 번 받아 둔다 (없으면 02가 무엇이 없는지와 받는 법을 알려 주고 멈춘다). 드라이브의 `features.parquet`를 `processed/`에 넣으면 02는 train 계산을 건너뛴다.
+
+| 파일 (`Quant/data/processed/`) | 쓰는 변수 | 받는 법 |
+|---|---|---|
+| `monthly_investor_kospi_2000_2021.csv`, `pbr.csv`, `monthly_trading_2000_2021.csv` (+ `_2022_2025` 3개) | 개인·외국인 순매수, B/M, 거래 변수 | 팀 드라이브 `외부 데이터`. 직접 받으려면 `python src/02_features.py --collect` (pykrx·exchange_calendars 설치, `.env`에 `KRX_ID`·`KRX_PW`) |
+| `RiskFree_Rate_CD91.csv` | 베타 | 팀 드라이브 `외부 데이터 (2000-2021)` (2000-01 ~ 2025-12). 원천은 한국은행 ECOS CD(91일) 월평균 금리 |
+
+### 준비 2: 뉴스 표 (03 입력)
+
+목표가 표는 `Quant/tables/`에 있다 (기사 원문 없음). 2022 이후 표 `목표가상향_변수_2022이후.csv`는 기사 수집이 끝난 뒤 `src/news/`로 만들어 넣는다. 2022 이후 정형 행이 있는데 이 표가 없으면 03이 멈춘다. 기사부터 다시 만드는 법은 [`docs/news_README.md`](docs/news_README.md).
+
+| 순서 | 실행 (`Quant` 폴더) | 결과 |
+|---|---|---|
+| 1 | `python src/news/run_clean3.py <기사 엑셀 폴더> <출력 폴더>` | `articles_clean.csv` (원문 포함), `article_counts_code_month.csv` (종목·월 기사 수, 점검용) |
+| 2 | `python src/news/영섭_테마스크리닝.py <출력 폴더>/articles_clean.csv --start=2022-01 --end=2025-12` | `theme_monthly.csv` (원문 없음) |
+| 3 | `python src/news/영섭_목표가변수_2022이후.py <출력 폴더>/theme_monthly.csv tables 2022-01 2025-12` | `목표가상향_변수_2022이후.csv` → `tables/`로 옮김 |
+
+## 파일 구조
+
+### 저장소 (Git에 있음)
+
+```
+fdi-team04-1-/
+├── README.md
+├── docker-compose.yml               Docker 실행 설정 (Quant/를 컨테이너 /app에 연결)
+├── .gitignore                       data/, .env, *.xlsx 제외
+├── docs/
+│   ├── data_pipeline.md             데이터 흐름·중간 파일·구조도 (자세한 판)
+│   └── news_README.md               뉴스 변수(tp_up) 만드는 법
+└── Quant/
+    ├── Dockerfile                   Python 3.11 + requirements.txt
+    ├── requirements.txt             패키지 버전 고정
+    ├── config.yaml                  기간, 경로, seed, XGBoost 설정, test_refit: none
+    ├── run_all.py                   src/0*.py를 번호 순서로 실행
+    ├── src/
+    │   ├── 01_load_clean.py         배포 18개 → panel
+    │   ├── 02_features.py           panel + 외부 자료 → features
+    │   ├── 03_join_news.py          정형 + 뉴스 표 → model_input
+    │   ├── 04_model.py              검증 IC, --freeze, --final
+    │   ├── 05_evaluate.py           월별 IC
+    │   ├── 06_explain.py            Fama-MacBeth, SHAP
+    │   ├── make_trading_days.py     (지금 쓰지 않음)
+    │   └── news/                    뉴스 표 만들기 (run_all 밖)
+    │       ├── run_clean3.py        기사 정리 (news_clean.py의 함수 사용)
+    │       ├── news_clean.py
+    │       ├── 영섭_테마스크리닝.py   테마별 기사 수 (theme_rules.py 규칙)
+    │       ├── theme_rules.py
+    │       ├── 영섭_목표가변수만들기.py      train tp 표
+    │       ├── 영섭_목표가변수_2022이후.py   2022 이후 tp 표
+    │       ├── 영섭_수집대상만들기.py        수집 대상 상위 200
+    │       ├── match_rules.py, recall_sample.py, dart_fetch2.py   참고용
+    │       └── 최종코드_안내_영섭.md
+    ├── tables/                      작은 표 (원문 없음, Git에 올림)
+    │   ├── company_list.csv         회사 목록 (12/4 최종)
+    │   ├── 겹치는이름_최종_근거.csv
+    │   ├── 목표가상향_변수_합치기용.csv     03 입력 (2001-01 ~ 2021-12)
+    │   ├── 목표가상향_변수_2022이후.csv     03 입력 (⚠ 아직 없음)
+    │   ├── 수집대상_2022_상위200.csv ~ 수집대상_2026_상위200.csv (5개)   2022 이후 tp 표 입력
+    │   └── last_trading_days.csv    (지금 쓰지 않음)
+    └── models/                      04 --freeze가 만듦. 동결 커밋에 포함
+        ├── xgb_freeze.json          동결 모델
+        └── freeze_info.json         학습 행 수, 데이터·모델 해시, 설정
+```
+
+### 데이터 (`Quant/data/`, Git 제외, 각자 준비)
+
+`data/` 아래는 Git에 올라가지 않는다. 기사 원문이 든 파일도 여기에 둔다.
+
+```
+Quant/data/
+├── Project/                         배포 18개 (드라이브 공개 폴더). 하위 폴더 없이 바로 넣음
+│   ├── warmup_2000__*.csv           6개
+│   ├── train_2001_2021__*.csv       6개
+│   └── test_2022_2025__*.csv        6개
+├── processed/
+│   │  # 외부 자료 (02 입력, 드라이브 "외부 데이터")
+│   ├── monthly_investor_kospi_2000_2021.csv,  monthly_investor_kospi_2022_2025.csv
+│   ├── pbr.csv,  pbr_2022_2025.csv
+│   ├── monthly_trading_2000_2021.csv,  monthly_trading_2022_2025.csv
+│   ├── RiskFree_Rate_CD91.csv
+│   │  # 01·02 결과 (드라이브 "01, 02 파일 출력 데이터"에서 받아도 됨)
+│   ├── panel.parquet,  test_panel.parquet,  features.parquet
+│   ├── test_features.parquet        02가 만듦 (드라이브 파일은 2021-12 행이 없어 쓰지 않음)
+│   │  # 03 ~ 06 결과 (run_all이 만듦)
+│   ├── model_input.parquet,  predictions.parquet,  predictions_self_test.csv (--final)
+│   ├── ic_*.csv,  ic_valid.png,  ic_test.png (--final 뒤)
+│   └── explain_fm.csv,  explain_shap.csv,  explain_shap.png
+├── news/                            (선택) run_clean3 결과. 뉴스 표를 새로 만들 때만
+│   ├── train/                       articles_clean.csv, article_counts_code_month.csv, deduped_names.pkl
+│   └── 2022이후/                    같은 구성. train과 꼭 나눔 (캐시·결과 파일 이름이 같아 덮어씀)
+└── archive/                         (선택) 쓰지 않는 옛 파일 보관. 코드는 읽지 않음
+```
+
+- 02를 `--build`로 다시 계산하면 `processed/`에 점검용 csv(`final_structured_data*.csv`, `train_*.csv`, `structured_data_*.csv` 등)가 생긴다. 다음 단계가 읽지 않으므로 지워도 된다.
+- 드라이브의 `최종 정형 데이터`, `Archive` 폴더 파일은 어느 단계도 읽지 않으므로 넣지 않아도 된다.
+
+### 파일별 역할과 담당
 
 | 경로 | 내용 | 담당 |
 |---|---|---|
@@ -76,29 +196,9 @@ Team04/
 | `Quant/src/06_explain.py` | 방향 확인과 해석 (Fama-MacBeth: 정형 9개·H3·H4·규모별, SHAP) | 이안 |
 | `Quant/src/news/` | `run_clean3.py`·`news_clean.py`(기사 정리), `영섭_*.py`·`theme_rules.py`(tp 표), `match_rules.py`, `recall_sample.py`, `dart_fetch2.py` | B |
 | `Quant/tables/` | `company_list.csv`(12/4 최종), `수집대상_2022~2026_상위200.csv`, `목표가상향_변수_합치기용.csv`, `겹치는이름_최종_근거.csv` | B |
+| `Quant/models/` | 동결 모델과 해시 (`04 --freeze`) | 이안 |
 | `Quant/data/` | `Project/` 배포 18개 파일, `processed/` 외부 자료와 결과 (Git 제외, 각자 드라이브에서 받음) | 각자 |
 | `docs/` | 데이터 흐름(`data_pipeline.md`), 뉴스 변수 안내(`news_README.md`) | 각자 |
-
-## 데이터 만들기 (01–03)
-
-자세한 입력·출력·중간 파일과 구조도는 [`docs/data_pipeline.md`](docs/data_pipeline.md)에 있다.
-`python run_all.py --all`은 아래 순서로 돈다. 결과 파일이 이미 있는 단계(01·02)는 건너뛰므로 다시 만들 때는 `--rebuild`(01)·`--build`(02)를 붙인다.
-
-| 순서 | 단계 | 입력 → 출력 (`Quant/data/` 기준) |
-|---|---|---|
-| 1 | `01_load_clean.py` | `Project/` 배포 18개 → `processed/panel.parquet`, `processed/test_panel.parquet` |
-| 2 | `02_features.py` | panel + test_panel + 외부 자료(아래) → `processed/features.parquet`(2002-04 ~ 2021-11), `processed/test_features.parquet`(2021-12 ~ 2025-12) |
-| 3 | `03_join_news.py` | 정형 2개 + `Quant/tables/` 목표가 표 2개 → `processed/model_input.parquet` |
-| 4 | `04` → `05` → `06` | 학습·예측 → IC → 해석 |
-
-배포 데이터만으로는 02를 계산할 수 없다. 아래 자료는 Docker 밖에서 한 번 받아 둔다 (없으면 02가 무엇이 없는지와 받는 법을 알려 주고 멈춘다). 드라이브의 `features.parquet`·`test_features.parquet`를 `processed/`에 넣으면 02는 건너뛴다.
-
-| 파일 (`Quant/data/processed/`) | 쓰는 변수 | 받는 법 |
-|---|---|---|
-| `monthly_investor_kospi_2000_2021.csv`, `pbr.csv`, `monthly_trading_2000_2021.csv` (+ `_2022_2025` 3개) | 개인·외국인 순매수, B/M, 거래 변수 | `python src/02_features.py --collect` (pykrx, `.env`에 `KRX_ID`·`KRX_PW`) |
-| `RiskFree_Rate_CD91.csv` | 베타 | 한국은행 ECOS에서 CD(91일) 월평균 금리를 내려받는다 (test 기간까지) |
-
-목표가 표는 `Quant/tables/`에 있다 (기사 원문 없음). 2022 이후 표 `목표가상향_변수_2022이후.csv`는 영섭 2단계 결과를 넣는다. 2022 이후 정형 행이 있는데 이 표가 없으면 03이 멈춘다. 기사부터 다시 만드는 법은 `docs/news_README.md`.
 
 ## 규칙
 
@@ -109,10 +209,14 @@ Team04/
 
 ## 동결과 최종 예측
 
-동결 문서(12/2): 2002-04 ~ 2021-11 행으로 **한 번만** 학습하고, test·2026은 그 모델로 재학습 없이 예측한다 (`test_refit: none`).
+동결 문서(12/2): 2002-04 ~ 2021-11 행으로 **한 번만** 학습하고, test·2026은 그 모델로 재학습 없이 예측한다 (`test_refit: none`). 명령은 Docker 기준이고 저장소 맨 위 폴더에서 실행한다.
 
-1. `python run_all.py --freeze` → 검증 IC(`ic_summary.csv`의 `all valid xgb/5`)가 0.097 근처인지 확인. `Quant/models/xgb_freeze.json`과 `freeze_info.json`(학습 행 수·데이터 해시·모델 해시)이 생긴다.
-2. `models/`를 커밋하고 태그 `model-freeze`를 단다.
-3. 그다음에만 `python run_all.py --final`을 한 번 돌린다 → `data/processed/predictions_self_test.csv` (month = 예측 대상 월 2022-01 ~ 2025-12, code, score). 05가 test IC(`ic_test.png`)도 계산한다.
+1. **검증**: `docker compose run --rm pipeline` → `ic_summary.csv`의 `all valid xgb/5` 평균 IC가 0.097 근처인지 확인 (12/7 로컬 실행 0.0971).
+2. **동결**: `docker compose run --rm pipeline python run_all.py --freeze` → `Quant/models/xgb_freeze.json`과 `freeze_info.json`(학습 행 수·데이터 해시·모델 해시)이 생긴다. 이때 `data/processed/`에 `test_features.parquet`가 없어야 한다 (있으면 03이 2022이후 뉴스 표를 요구하며 멈춘다).
+3. **기록**: `git add Quant/models/` → 커밋 → `git tag model-freeze` → 브랜치와 태그를 push.
+4. **test 준비**: `docker compose run --rm pipeline python run_all.py --all`로 02가 `test_features.parquet`(2021-12 ~ 2025-12)를 만든다. `tables/목표가상향_변수_2022이후.csv`를 넣는다.
+5. **최종 예측**: `docker compose run --rm pipeline python run_all.py --final`을 **한 번** 돌린다 → `data/processed/predictions_self_test.csv` (month = 예측 대상 월 2022-01 ~ 2025-12, code, score). 05가 test IC(`ic_test.png`)도 계산한다.
 
 `--final`은 저장된 모델이 없거나, 모델 파일·입력 열이 동결 때와 다르면 멈춘다. `--freeze`와 `--final`은 같이 쓸 수 없다.
+
+동결 뒤에는 변수, 모델 설정, seed, 학습 기간, 뉴스 규칙을 바꾸지 않는다 (동결 문서 5절). 비교 모델(LightGBM·랜덤포레스트)은 동결 문서 7절의 설정으로 한 번만 돌리고, 결과와 상관없이 모두 보고한다. 제출 모델은 XGBoost 그대로다.
