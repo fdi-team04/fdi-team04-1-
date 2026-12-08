@@ -1,0 +1,43 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap">
+<style>
+body{margin:0;background:#F6F7F9;font-family:'Gowun Dodum',sans-serif;color:#222;}
+.wrap{width:1000px;padding:34px 36px;box-sizing:border-box;}
+h1{font-family:'Jua';font-weight:400;font-size:30px;margin:0 0 4px;color:#1F4E79;}
+.sub{font-size:15px;color:#666;margin-bottom:20px;}
+table{border-collapse:separate;border-spacing:0;width:100%;background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.08);font-size:15px;}
+th{font-family:'Jua';font-weight:400;background:#E9EEF4;padding:10px 8px;text-align:center;color:#333;}
+th.t{background:#FDEBD8;color:#9A4A0E;}
+th.f{background:#DDE9F5;color:#1F4E79;}
+td{padding:9px 8px;text-align:center;border-top:1px solid #EEE;font-variant-numeric:tabular-nums;}
+td.m{font-family:'Jua';font-size:16px;}
+td.ret{background:#F4F8FC;}
+td.tg{background:#FFF6EC;font-weight:bold;}
+.c1{color:#1565C0;font-weight:bold}.c2{color:#2E7D32;font-weight:bold}.c3{color:#AD1457;font-weight:bold}.c4{color:#6A1B9A;font-weight:bold}
+tr.sep td{background:#22313F;color:#fff;font-family:'Jua';font-size:15px;padding:7px;}
+tr.miss td{background:repeating-linear-gradient(45deg,#FFF0F0,#FFF0F0 8px,#FFE3E3 8px,#FFE3E3 16px);color:#C62828;font-family:'Jua';border-top:2px dashed #E57373;border-bottom:2px dashed #E57373;}
+.lock{color:#999;}
+.box{display:flex;gap:16px;margin-top:20px;}
+.card{flex:1;background:#fff;border-radius:10px;padding:14px 18px;box-shadow:0 1px 3px rgba(0,0,0,.08);font-size:15px;line-height:1.6;}
+.card b.h{font-family:'Jua';font-weight:400;font-size:18px;display:block;margin-bottom:4px;}
+.foot{font-size:13px;color:#888;margin-top:14px;}
+</style></head><body><div class="wrap">
+<h1>실제 CSV 한 줄은 이렇게 생겼어요 (삼성전자)</h1>
+<div class="sub">예원 최종 데이터에서 그대로 뽑은 값 · 열 30여 개 중 일부만 표시 · <b>파란 칸 = 그달 정보</b>, <b>주황 칸 = 정답(다음 달 수익률)</b></div>
+<table>
+<tr><th>month</th><th class="f">그달 수익률<br><small>adjusted_monthly_return</small></th><th class="f">모멘텀<br><small>12–2</small></th><th class="f">베타</th><th class="f">개인 순매수</th><th class="f">tp_up</th><th class="t">target (정답)<br><small>= 다음 달 수익률</small></th><th>쓰임</th></tr>
+<tr><td class="m">2021-08</td><td class="ret">−2.29%</td><td>0.512</td><td>1.113</td><td>0.0124</td><td>0</td><td class="tg"><span class="c1">−2.92%</span></td><td>학습</td></tr>
+<tr><td class="m">2021-09</td><td class="ret"><span class="c1">−2.92%</span></td><td>0.362</td><td>1.081</td><td>0.0005</td><td>0</td><td class="tg"><span class="c2">−5.80%</span></td><td>학습</td></tr>
+<tr><td class="m">2021-10</td><td class="ret"><span class="c2">−5.80%</span></td><td>0.360</td><td>1.097</td><td>0.0049</td><td>0</td><td class="tg"><span class="c3">+2.15%</span></td><td>학습</td></tr>
+<tr><td class="m">2021-11</td><td class="ret"><span class="c3">+2.15%</span></td><td>0.087</td><td>1.050</td><td>−0.0028</td><td>1</td><td class="tg"><span class="c4">+10.32%</span><br><small>(12월 수익률)</small></td><td>학습 마지막 줄</td></tr>
+<tr class="miss"><td>2021-12</td><td colspan="5">12월 정보 (12월 말까지 알 수 있음) — <b>지금 파일에 이 줄이 없음</b></td><td>2022년 1월 수익률<br>= test 정답</td><td>학습 ✕ / 예측 ○</td></tr>
+<tr class="sep"><td colspan="8">▼ 여기부터 test 파일 (정답 칸은 열어보지 않음)</td></tr>
+<tr><td class="m">2022-01</td><td class="ret lock">🔒</td><td>−0.028</td><td>1.030</td><td>0.0030</td><td>1</td><td class="tg lock">🔒 2월 수익률</td><td>예측</td></tr>
+<tr><td class="m">2022-02</td><td class="ret lock">🔒</td><td>−0.095</td><td>1.055</td><td>0.0012</td><td>1</td><td class="tg lock">🔒 3월 수익률</td><td>예측</td></tr>
+</table>
+<div class="box">
+<div class="card"><b class="h">👀 같은 색 숫자를 따라가 보세요</b>8월 줄의 <b>정답</b>(<span class="c1">−2.92%</span>)이 바로 아래 9월 줄의 <b>그달 수익률</b>과 똑같아요.<br>→ 정답 칸 = <b>한 줄 아래의 수익률</b>을 끌어올린 것. 그래서 "다음 달 수익률"이에요.</div>
+<div class="card"><b class="h">🧩 2021-12 줄이 경계</b>정보(파란 칸)는 2021년 12월 = 과거.<br>정답(주황 칸)은 2022년 1월 = <b>test 답</b>.<br>→ 학습에 쓰면 답을 보는 것 ✕<br>→ 예측엔 파란 칸만 넣고 1월을 맞힘 ○</div>
+</div>
+<div class="foot">month 열의 날짜 = 정보 기준 달 · test 기간 수익률·정답 값은 열지 않고 🔒로 표시</div>
+</div></body></html>
