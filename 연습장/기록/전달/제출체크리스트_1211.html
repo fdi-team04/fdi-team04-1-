@@ -25,6 +25,22 @@ td.o{width:52mm;}
 <div class="box"><b>먼저 정할 것</b><br>
 1. 발표자 2명 &nbsp; 2. predictions_self_test.csv 제출 양식 (열 이름, month 정의) &nbsp; 3. 교수님 보고서 유의사항 원본 확인</div>
 
+<h2>final 실행 전 점검 (이안·예원, 하나라도 X면 실행 금지)</h2>
+<table>
+<tr><th></th><th>점검 항목</th><th>담당</th><th>확인 방법</th></tr>
+<tr><td class="c">☐</td><td>test 파일 기간 2021-12 ~ 2025-11 (48개월 행)</td><td class="w">예원</td><td class="o">month 최소·최대, 월 개수 48</td></tr>
+<tr><td class="c">☐</td><td>2021-12 행 뉴스값 수정됨</td><td class="w">예원</td><td class="o">news_missing=0 200개, tp_up=1 7개</td></tr>
+<tr><td class="c">☐</td><td>2022 이후 tp_up·n_news가 목표가 변수표와 같음</td><td class="w">예원</td><td class="o">불일치 0행 (12/9판 기준 이미 0)</td></tr>
+<tr><td class="c">☐</td><td>test 변수 계산식이 train과 같음 (PBR 0→중앙값+표시, 순매수 전월 시총, 베타·변동성 기간)</td><td class="w">예원</td><td class="o">같은 함수로 생성했는지 답</td></tr>
+<tr><td class="c">☐</td><td>입력 열 이름·순서가 freeze_info.json과 같음 (변수 12 + 결측 표시 5 + news_missing)</td><td class="w">이안</td><td class="o">열 목록 비교 결과</td></tr>
+<tr><td class="c">☐</td><td>순위 변환·결측 0.5가 그달 단면 안에서만 계산됨 (test 전체 통계 사용 금지)</td><td class="w">이안</td><td class="o">코드 확인</td></tr>
+<tr><td class="c">☐</td><td>저장된 동결 모델을 불러서 예측 (재학습 없음, test_refit: none)</td><td class="w">이안</td><td class="o">모델 파일 sha256 = freeze_info 값 (212e9e95…)</td></tr>
+<tr><td class="c">☐</td><td>예측 파일 month 정의가 제출 양식과 같음 (입력 행 월 vs 예측 대상 월)</td><td class="w">이안</td><td class="o">양식 확인 후 1행 예시 공유</td></tr>
+<tr><td class="c">☐</td><td>상장폐지·정지 종목도 예측 행 유지 (정답 없는 39행은 IC 계산에서만 빠짐)</td><td class="w">이안</td><td class="o">월별 예측 종목 수</td></tr>
+<tr><td class="c">☐</td><td>(선택) 반대 방향 가설 H1·H2 사전 등록 커밋 — final 뒤에는 불가</td><td class="w">영섭</td><td class="o">할지 말지 결정 후 커밋</td></tr>
+<tr><td class="c">☐</td><td>실행은 1회, 실행 일시와 커밋 해시 기록</td><td class="w">이안</td><td class="o">동결 12/8 22:43보다 뒤임을 기록</td></tr>
+</table>
+
 <h2>12/11 (금)</h2>
 <table>
 <tr><th></th><th>할 일</th><th>담당</th><th>완료 기준</th></tr>
