@@ -1,0 +1,70 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>제출 체크리스트</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700&display=swap">
+<style>
+body{font-family:'Noto Sans KR',sans-serif;font-size:9.5pt;line-height:1.5;color:#000;margin:0;}
+h1{font-size:15pt;margin:0 0 1mm;}
+.meta{font-size:8.5pt;margin-bottom:4mm;border-bottom:1px solid #000;padding-bottom:2mm;}
+h2{font-size:11pt;margin:5mm 0 1.5mm;page-break-after:avoid;}
+table{border-collapse:collapse;width:100%;font-size:9pt;}
+tr{page-break-inside:avoid;}
+th,td{border:1px solid #777;padding:1.3mm 2mm;text-align:left;vertical-align:top;}
+th{background:#E6E6E6;font-weight:700;}
+td.c{width:5mm;text-align:center;}
+td.w{width:16mm;}
+td.o{width:52mm;}
+.box{border:1px solid #000;padding:2mm 3mm;margin:2mm 0;}
+.keep{page-break-inside:avoid;}
+</style></head><body>
+<h1>4팀 기말 제출 체크리스트</h1>
+<div class="meta">2026. 12. 11 기준 · 제출 12/13(일) 23:59 LMS · 발표 12/16(수) S10110, 7분 + 질의응답 7분</div>
+
+<div class="box"><b>제출물 (각자 4개)</b><br>
+① FDI_Final_Team04_Report.pdf ② 발표자료 PDF ③ 코드·데이터 ZIP (①~③ 전원 같은 파일) ④ 본인 기여 확인서<br>
+마감 후 12시간마다 −1점 / 정보 누수 발견 시 정량 0점</div>
+
+<div class="box"><b>먼저 정할 것</b><br>
+1. 발표자 2명 &nbsp; 2. predictions_self_test.csv 제출 양식 (열 이름, month 정의) &nbsp; 3. 교수님 보고서 유의사항 원본 확인</div>
+
+<h2>12/11 (금)</h2>
+<table>
+<tr><th></th><th>할 일</th><th>담당</th><th>완료 기준</th></tr>
+<tr><td class="c">☐</td><td>test 파일 2021-12 행 tp_up·news_missing 수정</td><td class="w">예원</td><td class="o">200종목 news_missing=0, tp_up=1 7개</td></tr>
+<tr><td class="c">☐</td><td>동결 모델로 final 1회 실행 (재학습·튜닝 금지)</td><td class="w">이안</td><td class="o">predictions_self_test.csv, test IC 단톡 공유</td></tr>
+<tr><td class="c">☐</td><td>LightGBM·RF test IC 같이 계산 (동결 문서 약속)</td><td class="w">이안</td><td class="o">숫자 2개, 결과와 상관없이 보고서 기재</td></tr>
+<tr><td class="c">☐</td><td>아영 문서 "확인 필요" 답 (수집일, row_0028, 매크로 / 매칭률, 2026 뉴스, ZIP 포함 여부)</td><td class="w">이안·예원·영섭</td><td class="o">단톡 답변</td></tr>
+<tr><td class="c">☐</td><td>2026 입력 생성 .py 작성</td><td class="w">예원</td><td class="o">2022~25 넣으면 test 파일과 같은 값</td></tr>
+</table>
+
+<h2>12/12 (토)</h2>
+<table>
+<tr><th></th><th>할 일</th><th>담당</th><th>완료 기준</th></tr>
+<tr><td class="c">☐</td><td>보고서 5장(test 결과)·9장 결론·표지 IC 채우기</td><td class="w">영섭</td><td class="o">노란 칸 0개</td></tr>
+<tr><td class="c">☐</td><td>보고서 숫자 전부 코드 결과와 대조</td><td class="w">영섭</td><td class="o">불일치 0개</td></tr>
+<tr><td class="c">☐</td><td>보고서 데이터 처리 문단, 2.5절 빈칸</td><td class="w">예원</td><td class="o">스크립트 이름·실행 명령·재현 결과</td></tr>
+<tr><td class="c">☐</td><td>발표 본문 슬라이드 + 대본 (7분)</td><td class="w">영섭</td><td class="o">PDF 초안, 대본 1장</td></tr>
+<tr><td class="c">☐</td><td>부록 슬라이드 (예상 질문과 답)</td><td class="w">아영</td><td class="o">질문 8개 이상</td></tr>
+<tr><td class="c">☐</td><td>main 머지: 04·05 코드, company_list_최종, 수집대상, tp_up 코드, docs/news_README.md</td><td class="w">이안</td><td class="o">main에서 run_all 실행됨</td></tr>
+<tr><td class="c">☐</td><td>README: 설치·실행 명령 한 줄, Docker, seed</td><td class="w">이안</td><td class="o">README만 보고 실행 가능</td></tr>
+<tr><td class="c">☐</td><td>data_manifest·재수집 절차 확정</td><td class="w">아영</td><td class="o">"확인 필요" 0개</td></tr>
+<tr><td class="c">☐</td><td>누수 점검표 (학습 2021-11까지, 단면 통계, 재학습 없음, 동결 시각 &lt; 예측 시각)</td><td class="w">아영</td><td class="o">항목별 확인 표</td></tr>
+<tr><td class="c">☐</td><td>재현 점검: 새 환경에서 main 처음부터 실행</td><td class="w">아영</td><td class="o">예측 파일 동일</td></tr>
+</table>
+
+<div class="keep"><h2>12/13 (일) 제출</h2>
+<table>
+<tr><th></th><th>할 일</th><th>담당</th><th>완료 기준</th></tr>
+<tr><td class="c">☐</td><td>12:00 보고서·발표자료 PDF 최종본 확정</td><td class="w">영섭</td><td class="o">단톡에 최종 PDF 2개</td></tr>
+<tr><td class="c">☐</td><td>15:00 ZIP 최종본 확정 (코드, README, Docker, requirements, 예측 파일, 2026 .py, manifest, tp_up 표, 기사 원문 제외)</td><td class="w">이안</td><td class="o">단톡에 ZIP 1개</td></tr>
+<tr><td class="c">☐</td><td>본인 기여 확인서 작성</td><td class="w">전원</td><td class="o">각자 1부</td></tr>
+<tr><td class="c">☐</td><td>23:59 전 LMS 4개 업로드</td><td class="w">전원</td><td class="o">업로드 화면 단톡 인증</td></tr>
+</table></div>
+
+<div class="keep"><h2>12/14 (월) ~ 12/16 (수) 발표</h2>
+<table>
+<tr><th></th><th>할 일</th><th>담당</th><th>완료 기준</th></tr>
+<tr><td class="c">☐</td><td>핵심 숫자 1쪽 공유, 각자 숙지</td><td class="w">영섭</td><td class="o">test IC, train IC, FM 계수, 데이터 건수</td></tr>
+<tr><td class="c">☐</td><td>질의응답 담당 배정 (데이터·뉴스 / 모델·코드 / 가설·결과)</td><td class="w">전원</td><td class="o">분야별 1명</td></tr>
+<tr><td class="c">☐</td><td>리허설 2회</td><td class="w">발표자</td><td class="o">7분 이내</td></tr>
+<tr><td class="c">☐</td><td>발표 PDF를 USB와 노트북에 저장</td><td class="w">발표자</td><td class="o">2곳</td></tr>
+</table></div>
+</body></html>
