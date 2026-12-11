@@ -18,21 +18,23 @@ td.d{width:13mm;white-space:nowrap;}
 .sec{font-size:8.5pt;margin:0 0 1mm;}
 </style></head><body>
 <h1>4팀 기말 최종 제출 체크리스트</h1>
-<div class="meta">2026. 12. 11 기준 · 팀 코드(main, ian/merge-test2, backup-1209)와 기말 기준 대조 5회 검토 · 제출 12/13(일) 23:59 · 발표 12/16(수) S10110</div>
+<div class="meta">2026. 12. 12 갱신 (예원 PR #21 반영, ☑ = 완료) · 팀 코드(main, ian/merge-test2, backup-1209)와 기말 기준 대조 5회 검토 · 제출 12/13(일) 23:59 · 발표 12/16(수) S10110</div>
 <div class="box"><b>제출물 (각자 LMS에 4개)</b><br>
 ① FDI_Final_Team04_Report.pdf ② 발표자료 PDF ③ 코드·데이터 ZIP (①~③ 전원 같은 파일) ④ 본인 기여 확인서<br>
 마감 후 12시간마다 −1점 · 정보 누수 발견 시 정량 0점</div>
 <div class="box"><b>먼저 정할 것 (오늘)</b><br>
-1. 발표자 2명 &nbsp;2. predictions_self_test.csv 제출 양식 (열 이름, month = 예측 대상 월인지) &nbsp;3. 교수님 보고서 유의사항 원본 (분량, AI 사용 표기, 기여 확인서 양식) &nbsp;4. 테스트용 02 코드: ian/merge-test2판 vs 예원 backup-1209판 중 하나</div>
+1. 발표자 2명 &nbsp;2. predictions_self_test.csv 제출 양식 (열 이름, month = 예측 대상 월인지) &nbsp;3. 교수님 보고서 유의사항 원본 (분량, AI 사용 표기, 기여 확인서 양식) &nbsp;4. 최종 02 코드: 예원판(PR #21, main 기반) vs 이안이 고친 merge-test2판 중 하나 — 구조 차이는 이안이 merge-test2에서 예원 파이프라인을 고쳐서 생긴 것 (예원 설명)</div>
 <div class="box"><b>코드 점검 결과 요약</b><br>
 · ian/merge-test2: 01~06 정상 구조. 04는 동결 모델 해시·입력 열·test_refit 검사 후 예측, 학습 데이터가 바뀌면 경고. 03은 2021-12 행에 train 뉴스표를 붙여 2021-12 문제를 파이프라인이 자동 처리. 06은 test 행 사용 안 함. 비밀값 없음.<br>
 · main: 아직 옛 코드 (03_text_features, 빈 04). 머지 필요.<br>
-· 예원 backup-1209(12/9)의 02가 merge-test2의 02와 구조가 다름 → test 변수 계산이 동결 학습 때와 같은지 확인 필요.<br>
-· 없는 것: LightGBM·RF test IC 코드(동결 문서 약속), 2026 실행 스크립트, 2026 외부 자료(PBR·순매수·거래).</div>
+· 예원: 최종 Train/Test 정형 데이터셋을 같은 02 계산 코드로 만듦. 02 구조 차이는 이안이 merge-test2에서 수정한 것.<br>· 예원 요청: <b>동결을 최종 Train 데이터셋으로</b> → 이안 동결(12/8)이 그 데이터로 했는지 해시로 확인, 다르면 final 전에 다시 동결.<br>· PR #21(12/12): 2026 데이터셋 생성 build_dataset_2026.py + 01·02·join_news 갱신. main 기반이라 merge-test2와 충돌 예상.<br>
+· 없는 것: LightGBM·RF test IC 코드(동결 문서 약속), 2026 예측 단계(데이터셋 → 동결 모델 → predictions.csv), 2026 외부 자료 파일 확인.</div>
 <h2>1. final 실행 전 점검 (하나라도 X면 실행 금지)</h2>
 <table>
 <tr><th></th><th>할 일</th><th>담당</th><th>마감</th><th>완료 기준</th></tr>
-<tr><td class="c">☐</td><td>test 정형 변수(test_features)를 만든 02 코드가 동결 학습 변수를 만든 02와 같은 계산인지 (backup-1209 변경분 포함 여부 결정)</td><td class="w">예원 → 이안</td><td class="d">12/11</td><td class="o">같은 코드라는 답 + 커밋 해시</td></tr>
+<tr><td class="c">☑</td><td>test 정형 변수(test_features)를 만든 02 코드가 동결 학습 변수를 만든 02와 같은 계산인지 (backup-1209 변경분 포함 여부 결정)</td><td class="w">예원 → 이안</td><td class="d">12/11</td><td class="o">같은 코드라는 답 + 커밋 해시<br><b>→ 예원 답(12/12): 최종 Train/Test 모두 같은 02 계산 코드로 생성</b></td></tr>
+<tr><td class="c">☐</td><td><b>동결 학습 데이터 = 예원 최종 Train 데이터셋</b>인지 확인: 그 데이터로 04를 돌려 train_data_sha256이 freeze_info(a205a6ce…)와 같은지 (04 --final의 "학습 행이 다르다" 경고로도 확인)</td><td class="w">이안</td><td class="d">12/12</td><td class="o">같으면 그대로 / 다르면 아래 줄</td></tr>
+<tr><td class="c">☐</td><td>다르면 final 전에 <b>다시 동결</b>: 최종 Train으로 --freeze → 새 커밋·태그(model-freeze-v2) → 검증 IC·FM·단계 IC 다시 계산 → 보고서 숫자(0.0971 등) 갱신. test를 보기 전이라 허용됨</td><td class="w">이안 → 영섭</td><td class="d">12/12</td><td class="o">새 커밋 해시, 새 IC</td></tr>
 <tr><td class="c">☐</td><td>final 경로: 02가 만든 test_features(정형만) → 03 뉴스 결합 → 04 --final. 드라이브 test 파일(뉴스 합본)은 쓰지 않음</td><td class="w">이안</td><td class="d">12/11</td><td class="o">03 출력 로그</td></tr>
 <tr><td class="c">☐</td><td>03 로그에서 2021-12 수집 대상(news_missing=0)이 약 200, 2022~2025 각 달도 약 200</td><td class="w">이안 → 아영 교차</td><td class="d">12/11</td><td class="o">로그 캡처</td></tr>
 <tr><td class="c">☐</td><td>test 기간 2021-12 ~ 2025-11 행 48개월, 월별 종목 수 약 750 (폐지·정지 종목 행 유지)</td><td class="w">아영</td><td class="d">12/11</td><td class="o">월별 행 수 표</td></tr>
@@ -59,7 +61,7 @@ td.d{width:13mm;white-space:nowrap;}
 <tr><th></th><th>할 일</th><th>담당</th><th>마감</th><th>완료 기준</th></tr>
 <tr><td class="c">☐</td><td>ian/merge-test2 → main 머지. 일반 merge (squash·rebase 금지: 동결 커밋 0d492a6·태그 보존)</td><td class="w">이안</td><td class="d">12/12</td><td class="o">main에 model-freeze 커밋 존재</td></tr>
 <tr><td class="c">☐</td><td>수집대상_2022~2026_상위200.csv를 Quant/tables/에 다시 넣기 (12/8에 뺌, 원문 없음)</td><td class="w">영섭 → 이안</td><td class="d">12/12</td><td class="o">tables에 5개 파일</td></tr>
-<tr><td class="c">☐</td><td>예원 backup-1209 변경 중 필요한 것만 main에 반영, 반영 후 학습 행 해시 경고 없는지 재확인</td><td class="w">예원·이안</td><td class="d">12/12</td><td class="o">경고 없음</td></tr>
+<tr><td class="c">☐</td><td>최종 02 코드 하나로 정하기 (예원 PR #21판 vs merge-test2판). 정한 코드로 Train·Test·2026을 모두 만들고 학습 행 해시 경고 없는지 재확인</td><td class="w">예원·이안</td><td class="d">12/12</td><td class="o">경고 없음</td></tr>
 <tr><td class="c">☐</td><td>README: 설치 → 데이터 받기(드라이브 링크) → 실행 한 줄 → 결과 위치. 중복 "확인" 칸 정리, Windows는 Docker로 통일</td><td class="w">이안</td><td class="d">12/12</td><td class="o">README만 보고 실행 가능</td></tr>
 <tr><td class="c">☐</td><td>config.yaml train 시작 2001-01 → 실제 학습 2002-04 주석 명시 (보고서와 일치)</td><td class="w">이안</td><td class="d">12/12</td><td class="o">주석 1줄</td></tr>
 <tr><td class="c">☐</td><td>requirements: matplotlib 중복 삭제, lightgbm 추가</td><td class="w">이안</td><td class="d">12/12</td><td class="o">docker build 성공</td></tr>
@@ -70,8 +72,11 @@ td.d{width:13mm;white-space:nowrap;}
 <h2>4. 2026 (가점)</h2>
 <table>
 <tr><th></th><th>할 일</th><th>담당</th><th>마감</th><th>완료 기준</th></tr>
-<tr><td class="c">☐</td><td>2026 실행 스크립트: 배포 2026 파일 → 2025-12~2026-05 행 → 동결 모델 → predictions.csv. train·test와 같은 01·02·03 함수</td><td class="w">예원</td><td class="d">12/12</td><td class="o">스크립트 + 실행 명령</td></tr>
-<tr><td class="c">☐</td><td>2026 외부 자료(PBR·순매수·거래, 2025-12~2026-05)를 공식 경로로 받아 ZIP에 포함 (교수님은 KRX 자료가 없음)</td><td class="w">예원</td><td class="d">12/12</td><td class="o">파일 3개</td></tr>
+<tr><td class="c">☑</td><td>2026 실행 스크립트: 배포 2026 파일 → 2025-12~2026-05 행 → 동결 모델 → predictions.csv. train·test와 같은 01·02·03 함수</td><td class="w">예원</td><td class="d">12/12</td><td class="o">스크립트 + 실행 명령<br><b>→ PR #21 build_dataset_2026.py (12/12). 가상 2026 데이터로 오류 없이 실행. 출력 = model_input_raw_2026 (2025-12~2026-05 행)</b></td></tr>
+<tr><td class="c">☐</td><td>2026 예측 단계 추가: model_input_raw_2026 → 04 prepare → 동결 모델 → predictions.csv (month = 2026-01~06). 지금 스크립트는 데이터셋까지만 만듦</td><td class="w">예원·이안</td><td class="d">12/12</td><td class="o">predictions.csv 생성</td></tr>
+<tr><td class="c">☐</td><td>PR #21 검토·머지: main 기반이라 merge-test2(03_join_news 이름, 02 구조, tables/ 경로)와 충돌. 2026 스크립트의 뉴스 표 경로(processed → tables/), join_news 이름 맞추기</td><td class="w">이안</td><td class="d">12/12</td><td class="o">머지 후 run_all·2026 둘 다 실행</td></tr>
+<tr><td class="c">☐</td><td>2026 스크립트가 target 없는 행을 지우는지 확인 (예측 입력은 정답이 필요 없음, 6월 정답이 없는 배포 자료면 5월 행이 사라질 수 있음)</td><td class="w">예원</td><td class="d">12/12</td><td class="o">월별 행 수 2025-12~2026-05</td></tr>
+<tr><td class="c">☐</td><td>2026 외부 자료를 공식 경로로 받아 ZIP에 포함 (교수님은 KRX 자료가 없음). 스크립트가 읽는 파일: monthly_investor_kospi_2026_01_2026_07.csv, RiskFree_Rate_CD91_2026.csv, pbr_2026.csv, monthly_trading_2026_01_2026_07.csv, test_investor_riskfree_pbr_trading.csv</td><td class="w">예원</td><td class="d">12/12</td><td class="o">파일 3개</td></tr>
 <tr><td class="c">☐</td><td>같은 스크립트에 2022~25를 넣으면 test 결과와 같음</td><td class="w">아영 (만든 사람 아닌 사람)</td><td class="d">12/12</td><td class="o">불일치 0</td></tr>
 <tr><td class="c">☐</td><td>2026 뉴스 사용 교수님 확인 여부</td><td class="w">예원</td><td class="d">12/11</td><td class="o">답 한 줄 (없으면 보고서에 "확인 대기")</td></tr>
 </table>
