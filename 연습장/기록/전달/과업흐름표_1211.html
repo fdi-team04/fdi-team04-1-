@@ -1,0 +1,156 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>기말 과업 흐름표</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap">
+<style>
+body{font-family:'Gowun Dodum',sans-serif;font-size:9.6pt;line-height:1.6;color:#2B2B2B;margin:0;}
+.top{display:flex;justify-content:space-between;font-size:8.5pt;color:#7A7A7A;border-bottom:1px solid #BDBDBD;padding-bottom:1.5mm;margin-bottom:6mm;}
+h1{font-family:'Jua',sans-serif;font-weight:400;font-size:21pt;margin:0 0 1mm;color:#2E4A62;}
+.meta{font-size:9pt;color:#6B6B6B;margin-bottom:4mm;}
+h2{font-family:'Jua',sans-serif;font-weight:400;font-size:13.5pt;color:#2E4A62;margin:7mm 0 1.5mm;page-break-after:avoid;}
+h2 .d{font-size:10pt;color:#8A8A8A;margin-left:2mm;}
+.goal{font-size:9.2pt;color:#555;margin:0 0 2mm;}
+table{border-collapse:collapse;width:100%;margin:1mm 0 2mm;font-size:9pt;}
+tr{page-break-inside:avoid;}
+th,td{border-bottom:1px solid #DADADA;padding:1.6mm 1.8mm;text-align:left;vertical-align:top;}
+th{font-family:'Jua',sans-serif;font-weight:400;color:#444;border-bottom:1.5px solid #8A9BAA;background:#F4F6F8;}
+td.n{font-family:'Jua',sans-serif;color:#2E4A62;width:6mm;text-align:center;}
+td.who{width:22mm;white-space:nowrap;}
+td.out{width:46mm;color:#444;}
+.why{display:block;color:#6B6B6B;font-size:8.6pt;margin-top:0.6mm;}
+.why:before{content:"왜 → ";color:#9A5B22;font-family:'Jua',sans-serif;}
+.lead{border-top:1px solid #D5D5D5;border-bottom:1px solid #D5D5D5;padding:2.5mm 0;margin:3mm 0;}
+.em{font-family:'Jua',sans-serif;color:#2E4A62;}
+.warn{background:#FBF3E8;border-radius:2.5mm;padding:2.5mm 4mm;margin:2mm 0;page-break-inside:avoid;}
+.must{color:#B5541A;font-family:'Jua',sans-serif;}
+ol{margin:1mm 0;padding-left:5.5mm;} li{margin:0.7mm 0;}
+.pb{page-break-before:always;}
+.keep{page-break-inside:avoid;break-inside:avoid;}
+.small{font-size:8.5pt;color:#7A7A7A;}
+</style></head><body>
+<div class="top"><span>금융데이터인텔리전스 4팀</span><span>2026. 12. 11 기준 (12/10판에 아영 문서 확인 항목 추가) · 작성 위영섭</span></div>
+<h1>기말 과업 흐름표</h1>
+<div class="meta">12/13(일) 제출과 12/16(수) 발표까지, 누가 언제 무엇을 왜 하는지</div>
+
+<div class="lead"><span class="em">한 줄 요약</span><br>
+오늘 2021-12 뉴스를 고치고 <b>final을 딱 한 번</b> 돌린다. 금요일에 결과를 채우고 부품(2026 코드, 데이터 목록표, 부록)을 만들고, 토요일에 main 하나로 합쳐 남이 돌려봐도 같은 결과가 나오는지 확인한다. 일요일 낮에 최종본을 맞추고 밤 12시 전에 각자 제출한다.</div>
+
+<table>
+<tr><th style="width:24%">마감</th><th>내용</th></tr>
+<tr><td><b>12/13(일) 23:59</b></td><td>각자 LMS에 4개 제출: ① 보고서 PDF ② 발표자료 PDF ③ 코드·데이터 ZIP (①~③은 팀 전원 같은 최종본) ④ 본인 기여 확인서. 파일명 <b>FDI_Final_Team04_…</b></td></tr>
+<tr><td><b>감점</b></td><td>①~③은 마감 뒤 12시간마다 −1점 · <span class="must">정보 누수가 발견되면 정량 점수 0점</span></td></tr>
+<tr><td><b>12/16(수)</b></td><td>발표 7분 + 질의응답 7분 (S10110)</td></tr>
+</table>
+
+<div class="warn"><span class="em">아직 받아야 할 정보</span>
+<ol>
+<li>교수님 원본 「보고서 유의사항·체크리스트」 (분량·형식, 필수 항목, 기여 확인서 양식)</li>
+<li>predictions_self_test.csv 제출 양식 (열 이름, month가 예측 대상 월인지)</li>
+<li>발표자 2명</li>
+<li>발표 요일·강의실 최종 확인 (12/16 수, S10110)</li>
+</ol></div>
+
+
+<div class="keep"><h2>12/11 현황<span class="d">12/10판 이후 바뀐 것</span></h2>
+<table>
+<tr><th style="width:8%">#</th><th>과업</th><th style="width:30%">상태</th></tr>
+<tr><td class="n">5</td><td>보고서 초안</td><td>완료: 최종 데이터 숫자로 갱신 (12/10 밤, 15쪽). 결과 칸은 final 뒤</td></tr>
+<tr><td class="n">11</td><td>data_manifest.csv</td><td>초안 완료 (아영 12/11). "확인 필요" 칸을 아래 30~42로 채움</td></tr>
+<tr><td class="n">12</td><td>빅카인즈 재수집 절차</td><td>초안 완료 (아영 12/11). 매크로 허용 여부만 남음(31)</td></tr>
+<tr><td class="n">3</td><td>final 한 번 실행</td><td>아직 확인 안 됨 → 32</td></tr>
+</table></div>
+
+<h2>12/11 추가 과업<span class="d">아영 문서 5개의 "확인 필요"를 담당별로 나눔</span></h2>
+<p class="goal">문서: 보고서_뉴스데이터_초안_1211.md, data_manifest.csv, 재배포_제한_자료_목록과_재수집_절차.md, news_README.md, 뉴스_정리_이력표_1211.xlsx (드라이브 비정형 데이터). 각자 답만 단톡에 주면 아영이 문서를 고친다.</p>
+<table>
+<tr><th></th><th>과업</th><th>담당</th><th>결과물</th></tr>
+<tr><td class="n">30</td><td>2022~26 기사 수집일, 2026 상반기 row_0028 빈 파일 원인<span class="why">manifest의 수집일 칸이 비면 데이터 5점 조건(수집일)이 빠진다. row_0028이 다운로드 실패면 그 종목 2026 tp_up이 전부 0으로 들어간다.</span></td><td class="who">이안</td><td class="out">날짜, 실패면 재수집 여부</td></tr>
+<tr><td class="n">31</td><td>빅카인즈 매크로(자동 수집) 써도 되는지<span class="why">재수집 절차에 "공식 경로만" 쓰기로 했다. 근거(교수님 회신·약관)가 없으면 문서에는 화면 다운로드만 기본 절차로 둔다.</span></td><td class="who">이안</td><td class="out">근거 한 줄</td></tr>
+<tr><td class="n">32</td><td>2021-12 수정본으로 final 실행했는지, 결과 숫자<span class="why">3번과 같은 일. 끝나야 보고서 표지·5장·결론을 채울 수 있다.</span></td><td class="who">이안</td><td class="out">test IC, 실행 일시</td></tr>
+<tr><td class="n">33</td><td>영섭 파일 날짜·경로 답 (아래 표)<span class="why">manifest와 news_README에 "확인 필요"로 남아 있다. 특히 2022 이후 tp_up을 만든 스크립트 이름이 문서에 잘못 적혀 있다.</span></td><td class="who">영섭</td><td class="out">단톡 답변</td></tr>
+<tr><td class="n">34</td><td>company_list_최종·수집대상·tp_up 코드를 main에<span class="why">재수집 절차와 README가 이 파일들을 가리키는데 main에 없다. 남이 돌릴 수 없으면 재현성 감점.</span></td><td class="who">영섭 → 이안</td><td class="out">16번 머지 때 함께 넣기</td></tr>
+<tr><td class="n">35</td><td>2026 뉴스 써도 되는지 교수님 답<span class="why">12/9에 2026 처리 방식은 들었지만 뉴스 허용 여부는 기록이 없다. 답이 없으면 보고서에 "교수님 확인 대기"가 남는다.</span></td><td class="who">예원</td><td class="out">물어봤는지, 답 한 줄</td></tr>
+<tr><td class="n">36</td><td>investor.csv 최종 매칭률, 2022년 이후 순매수 출처<span class="why">초기 요약 65.27%와 11/11 발표 99.9%가 다르다. 둘 중 하나를 보고서와 manifest에 적어야 한다.</span></td><td class="who">예원</td><td class="out">숫자 하나, 출처</td></tr>
+<tr><td class="n">37</td><td>KRX 업종·DART 결과 파일 ZIP 포함 여부<span class="why">최종 모형에 안 쓴 자료고 KRX는 재배포 조건이 불분명하다. 원본은 빼고 코드와 manifest 기록만 남기는 것을 권한다.</span></td><td class="who">예원</td><td class="out">넣음/뺌</td></tr>
+<tr><td class="n">38</td><td>articles_clean.csv ZIP 제외 확정<span class="why">열이 code·month·date·title·body라 제목·본문이 들어 있다. 이미 확인된 사항이라 제외하고 article_counts_code_month.csv만 낸다.</span></td><td class="who">아영</td><td class="out">문서 "확인 필요" 지우기</td></tr>
+<tr><td class="n">39</td><td>이미 답이 나온 2개 반영<span class="why">12/5 단톡에서 예원이 답했다: final_data_with_news는 v1·v2를 대체하는 새 버전이고, 추가 변수(회전율 등)는 t월 마지막에서 두 번째 거래일까지의 거래량·거래대금 합계다.</span></td><td class="who">아영</td><td class="out">manifest 2칸 고치기</td></tr>
+<tr><td class="n">40</td><td>tp_up 월평균 숫자 통일<span class="why">train 27.0은 학습 행(2002.04~2021.11) 기준 6,371 ÷ 236개월이다. 2001~2021 전체 파일 기준이면 25.6이라 기준을 적어야 보고서와 맞는다.</span></td><td class="who">아영·영섭</td><td class="out">"학습 행 기준" 표기</td></tr>
+<tr><td class="n">41</td><td>news_README를 docs/news_README.md 자리에<span class="why">README에서 링크하는 위치다.</span></td><td class="who">이안</td><td class="out">16번 머지 때</td></tr>
+<tr><td class="n">42</td><td>run_clean3.py 실행 환경 (Windows 멀티프로세싱)<span class="why">재현 점검(19)에서 Windows로 돌리면 멈출 수 있다. Docker나 Colab 중 하나로 정해 README에 적는다.</span></td><td class="who">아영·이안</td><td class="out">README 한 줄</td></tr>
+</table>
+
+<div class="keep"><h2>33번: 영섭 답</h2>
+<table>
+<tr><th style="width:34%">아영 질문</th><th>답 (git 기록, 한국 시간)</th></tr>
+<tr><td>company_list_최종.csv 만든 날짜</td><td>처음 11/15. 2022 상위 200 중 22종목 추가본은 아영 드라이브판(12/4)과 같게 맞춤(12/6 03:16). 2023~26 33종목 더해 <b>829행 최종 12/6 23:31</b>. main에는 아직 없음(34)</td></tr>
+<tr><td>목표가상향_변수_2022이후.csv 만든 날짜</td><td><b>12/7 00:44</b> (아영 정리본 articles_clean 2022~26 기준). 10,800행 = 200종목 × 54개월, 268종목</td></tr>
+<tr><td>tp_up 입력 final_structured_data_raw.csv가 어느 파일인지</td><td>train(2001~21): 예원 정형 데이터 1차판(11월). <b>12월 시총으로 상위 200을 뽑고, 수익률이 있는 행만 남기는 데만</b> 쓴다. 시총은 배포 자료 값이라 판이 바뀌어도 결과가 같다.<br>2022 이후: 이 파일을 쓰지 않는다. <b>영섭_테마스크리닝.py --start=2022-01 --end=2026-06 → 영섭_목표가변수_2022이후.py</b>, 수집 대상은 수집대상_2022~2026_상위200.csv(2022분 11/29, 2023~26분 12/2). 문서의 "영섭_목표가변수만들기.py 출력"은 고쳐야 함</td></tr>
+<tr><td>보고서 숫자 IC 0.0971, +0.36%p, 318,850건·419종목</td><td>0.0971 맞음 (train 검증 2011~21, 131개월. test IC 아님). +0.36%p 맞음 (t 2.2, 9개 통제, 2002.04~2021.11). 318,850건 맞음. 419종목은 정리된 기사에 붙은 종목 수, tp_up 대상은 268종목이라 섞어 쓰지 않기</td></tr>
+<tr><td>2026 1~6월 뉴스 교수님 답</td><td>기록 없음. 12/9 예원 질문 때 같이 물었는지 확인(35). 교수님은 12/7에 "이미 아는 미래 사건을 넣지 말라"고 했고, t월 기사로 t+1월을 맞히는 우리 방식은 그 조건에 맞는다</td></tr>
+</table></div>
+
+<h2>12/10 목<span class="d">final을 돌리기 위한 날</span></h2>
+<table>
+<tr><th></th><th>과업</th><th>담당</th><th>결과물</th></tr>
+<tr><td class="n">1</td><td>test 파일 2021-12 줄에 뉴스 붙이기<span class="why">2021-12 줄이 2022년 1월을 맞히는 줄인데 지금 이 달 tp_up이 전부 0이다. 안 고치면 첫 달 예측이 뉴스 없이 점수에 들어간다.</span></td><td class="who">예원</td><td class="out">고친 test_model_input_raw</td></tr>
+<tr><td class="n">2</td><td>(선택) 반대 방향 가설 사후 등록<span class="why">H1·H2가 반대로 나온 것을 "test에서 확인했다"고 쓰려면 final 전에 기록이 있어야 한다. final 뒤에는 불가능하다.</span></td><td class="who">영섭</td><td class="out">가설_사후등록.md 커밋</td></tr>
+<tr><td class="n">3</td><td>final 한 번 실행 (재학습·튜닝·재동결 없이)<span class="why">정량 10점이 이 파일의 48개월 평균 IC다. 동결 모델 그대로 한 번만 돌려야 누수가 아니다. 1번이 끝난 뒤에 한다.</span></td><td class="who">이안</td><td class="out">predictions_self_test.csv, test IC(평균·연도별·5분위)</td></tr>
+<tr><td class="n">4</td><td>제출 양식 점검<span class="why">교수님이 우리 파일로 직접 IC를 계산할 수 있다. 열 이름이나 월 정의가 틀리면 점수가 틀리게 나온다.</span></td><td class="who">이안</td><td class="out">열 이름·48개월·결측 점검 결과</td></tr>
+<tr><td class="n">5</td><td>보고서 뼈대와 초안 (결과 칸은 비워둠)<span class="why">보고서는 우리가 쓴다. 이론·데이터·방법·변경 이력은 결과 없이 지금 쓸 수 있다.</span></td><td class="who">영섭</td><td class="out">보고서 초안</td></tr>
+</table>
+
+<h2>12/11 금<span class="d">결과를 채우고 부품을 만드는 날</span></h2>
+<table>
+<tr><th></th><th>과업</th><th>담당</th><th>결과물</th></tr>
+<tr><td class="n">6</td><td>test 결과 해석, 보고서 결과 섹션<span class="why">표지에 test IC를 적어야 하고, 결과·근거·한계가 이론과 발표 점수의 중심이다. 국면별 IC는 교수님이 권한 분석이다. 결과를 보고 모델은 고치지 않는다.</span></td><td class="who">영섭</td><td class="out">연도별 IC, 5분위, 국면별 IC 표·그림</td></tr>
+<tr><td class="n">7</td><td>모델 비교 (LightGBM·RF·Ridge, 같은 12개 변수)<span class="why">동결 문서 §7에서 미리 약속한 보고 항목이다. "왜 XGBoost냐"는 질문의 근거가 된다. 제출 모델은 그대로.</span></td><td class="who">이안</td><td class="out">비교표 1개</td></tr>
+<tr><td class="n">8</td><td>변수 중요도 (SHAP)<span class="why">모델이 실제로 어떤 변수를 쓰는지 보여줘 이론과 해석을 잇는다. 06_explain 코드가 있다.</span></td><td class="who">이안·영섭</td><td class="out">SHAP 그림</td></tr>
+<tr><td class="n">9</td><td>2026 .py (배포 데이터 → 최종 데이터셋)<span class="why">교수님이 2026 배포 데이터를 넣어 직접 돌린다. test와 같은 함수 사용, 2025-12 줄 포함, 2026 tp_up 표 결합. 2022~25를 넣으면 지금 test 파일과 똑같이 나와야 통과.</span></td><td class="who">예원</td><td class="out">2026 .py, 실행법 3줄</td></tr>
+<tr><td class="n">10</td><td>데이터 처리 변경 설명 문단<span class="why">베타 금리, 순매수 기간, PBR 중앙값을 바꾼 이유는 만든 사람이 써야 정확하다. 변경 이력과 데이터 점수에 들어간다.</span></td><td class="who">예원 → 영섭</td><td class="out">문단 1개</td></tr>
+<tr><td class="n">11</td><td>data_manifest.csv<span class="why">데이터 5점의 만점 조건이 출처·수집일·이용 가능 시점·결합·결측 기록이다. 이용 가능 시점이 있어야 누수 없음을 확인할 수 있다.</span></td><td class="who">아영</td><td class="out">파일별 목록표</td></tr>
+<tr><td class="n">12</td><td>빅카인즈 재수집 절차, 기사 목록<span class="why">기사 원문은 재배포가 금지라 ZIP에 못 넣는다. 검색 조건·기간·매체·기사 수·정리 코드를 남겨야 재현성이 인정된다.</span></td><td class="who">아영</td><td class="out">문서 1개</td></tr>
+<tr><td class="n">13</td><td>2022~26 뉴스 정리 코드 확인<span class="why">이안 브랜치의 news_clean.py·run_clean3.py와 같은 코드인지 확인한다. 다르면 쓴 코드를 올린다.</span></td><td class="who">아영</td><td class="out">같음/다름 답변</td></tr>
+<tr><td class="n">14</td><td>발표 본문 슬라이드 초안 (7분)<span class="why">교수님 말씀: 처음부터 설명하지 말고 핵심과 결과만. 발표 10점.</span></td><td class="who">발표자 2명</td><td class="out">본문 덱</td></tr>
+<tr><td class="n">15</td><td>부록 슬라이드 (예상 질문과 답)<span class="why">교수님이 직접 권한 형식이다. 질문이 오면 해당 장을 넘겨 증거로 답한다.</span></td><td class="who">아영</td><td class="out">5~8장</td></tr>
+</table>
+
+<h2>12/12 토<span class="d">하나로 합치고 남이 돌려보는 날</span></h2>
+<table>
+<tr><th></th><th>과업</th><th>담당</th><th>결과물</th></tr>
+<tr><td class="n">16</td><td>merge-test2 → main 머지, 코드 정리<span class="why">ZIP은 main 기준이다. 지금 main은 04가 비어 있고 새 변수 코드가 섞여 있다. config의 train 2001-01 표기도 고친다.</span></td><td class="who">이안</td><td class="out">main = 최종 코드</td></tr>
+<tr><td class="n">17</td><td>README 확정<span class="why">재현성 5점은 README만 보고 남이 돌릴 수 있어야 만점이다. 실행 한 줄, 데이터 위치, 순서, 2026 실행법, 동결 태그.</span></td><td class="who">이안</td><td class="out">README.md</td></tr>
+<tr><td class="n">18</td><td>누수 점검표<span class="why">정량 0점을 막는 증거. 학습 2021-11 줄까지, 단면 통계만, 재학습 없음, 월말 기사 규칙, 전년 말 수집 대상.</span></td><td class="who">아영</td><td class="out">표 1개 (보고서·ZIP)</td></tr>
+<tr><td class="n">19</td><td>재현 점검 (만들지 않은 사람이)<span class="why">만든 사람은 빠진 단계를 못 본다. 새 저장소에서 Docker로 IC 0.0971과 같은 self_test 파일이 나와야 한다. 교수님도 이렇게 한다.</span></td><td class="who">아영</td><td class="out">점검 결과</td></tr>
+<tr><td class="n">20</td><td>보고서 완성, 숫자 전부 대조<span class="why">보고서 숫자가 코드 결과와 하나라도 다르면 신뢰가 무너진다.</span></td><td class="who">영섭 (대조 아영)</td><td class="out">보고서 최종안</td></tr>
+<tr><td class="n">21</td><td>ZIP 묶기<span class="why">제출물 ③. 코드, README, Docker·requirements, self_test, 2026 .py, manifest, tp_up 표, 모델 파일, 재수집 절차. 기사 원문은 뺀다.</span></td><td class="who">이안</td><td class="out">FDI_Final_Team04 ZIP</td></tr>
+<tr><td class="n">22</td><td>슬라이드 완성, 대본<span class="why">리허설 전에 끝나야 시간을 잴 수 있다.</span></td><td class="who">발표자 2명</td><td class="out">덱, 대본</td></tr>
+</table>
+
+<div class="keep"><h2>12/13 일<span class="d">제출</span></h2>
+<table>
+<tr><th></th><th>과업</th><th>담당</th><th>결과물</th></tr>
+<tr><td class="n">23</td><td>낮 12시까지 PDF 2개 확정<span class="why">①~③은 전원 같은 최종본이어야 하고, 늦으면 12시간마다 −1점. 여유를 두려고 낮으로 잡는다.</span></td><td class="who">영섭</td><td class="out">Report.pdf, Slides.pdf</td></tr>
+<tr><td class="n">24</td><td>개인 기여 확인서<span class="why">개인 기여 10점. 본인 업무, 팀원 기여 순서, 팀원별 업무·경과. 깃 커밋과 문서가 증거.</span></td><td class="who">각자</td><td class="out">확인서</td></tr>
+<tr><td class="n">25</td><td>23:59 전 LMS 4개 제출, 단톡 인증<span class="why">한 명이라도 빠지면 그 사람 점수가 깎인다.</span></td><td class="who">전원</td><td class="out">제출 완료 인증</td></tr>
+</table></div>
+
+<div class="keep"><h2>12/14 월 ~ 12/16 수<span class="d">발표</span></h2>
+<table>
+<tr><th></th><th>과업</th><th>담당</th><th>결과물</th></tr>
+<tr><td class="n">26</td><td>핵심 숫자 1쪽 공유, 각자 숙지<span class="why">질의응답은 누가 받든 팀 전체 결과를 설명해야 한다. train IC 0.0971, test IC, +0.36%p, 개인·외국인, 동결 절차.</span></td><td class="who">영섭 → 전원</td><td class="out">1쪽 요약</td></tr>
+<tr><td class="n">27</td><td>리허설 2번<span class="why">7분을 넘기지 않도록, 질문이 오면 부록을 넘겨 답하는 동작까지 연습한다.</span></td><td class="who">전원</td><td class="out">시간 기록</td></tr>
+<tr><td class="n">28</td><td>질의응답 담당 배정<span class="why">평가 기준에 "전원 참여"가 있다. 발표는 2명이어도 부록 장마다 답할 사람을 정해 4명이 나눠 받는다.</span></td><td class="who">영섭</td><td class="out">장별 답변자</td></tr>
+<tr><td class="n">29</td><td>당일 준비물<span class="why">강의실 컴퓨터 문제에 대비해 PDF를 USB와 노트북에 둘 다 둔다.</span></td><td class="who">발표자</td><td class="out">USB, 노트북</td></tr>
+</table></div>
+
+<div class="keep"><h2>빠진 것이 없는지: 평가 항목별 대조</h2>
+<table>
+<tr><th style="width:26%">평가 항목 (50점)</th><th>해당 과업</th></tr>
+<tr><td>정량 10</td><td>1, 3, 4, 32 · 누수 방지 18</td></tr>
+<tr><td>이론 10</td><td>2, 5, 6, 8, 20</td></tr>
+<tr><td>데이터 5</td><td>9, 10, 11, 12, 13 · 30, 33, 35, 36, 38, 39, 40</td></tr>
+<tr><td>재현성 5</td><td>9, 16, 17, 18, 19, 21 · 31, 34, 37, 41, 42</td></tr>
+<tr><td>발표 10</td><td>14, 15, 22, 26, 27, 28, 29</td></tr>
+<tr><td>개인 기여 10</td><td>24, 26</td></tr>
+<tr><td>제출·감점</td><td>21, 23, 25</td></tr>
+</table></div>
+<p class="small">근거: 12/11 아영 문서 5개, 11/29 기말 실행 계획(평가 기준 요약), 12/2 모델 동결 문서, 12/7 수업 녹취. 원본 유의사항을 받으면 분량·형식을 대조해 고친다.</p>
+</body></html>
