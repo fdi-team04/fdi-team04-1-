@@ -1,5 +1,5 @@
 """2026년 평가 데이터 생성.
-python test_2026.py [--raw-dir ...] [--proc-dir ...] [--drive-url ...]
+python build_dataset_2026.py [--raw-dir ...] [--proc-dir ...] [--drive-url ...]
 외부 데이터는 미리 수집된 CSV 사용.
 """
 from pathlib import Path
