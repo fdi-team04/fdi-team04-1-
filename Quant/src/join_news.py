@@ -1,9 +1,16 @@
 """정형·뉴스 변수 결합 및 뉴스 결측치 처리
 
+-- Train Dataset --
 입력  data/processed/features.parquet
       data/processed/목표가상향_변수_합치기용.csv
 출력  data/processed/model_input_raw.parquet
       data/processed/model_input_raw.csv
+
+-- Test Dataset --
+입력 data/processed/test_features.parquet
+     data/processed/목표가상향_변수_2022이후.csv
+출력 data/processed/test_model_input_raw.parquet
+     data/processed/test_model_input_raw.csv
 
 뉴스 변수는 fdi_join_news.ipynb의 결측치 처리 규칙을 따른다.G
 """
@@ -32,7 +39,7 @@ NEWS_FILL_VALUES = {
 
 def load_features(proc: Path) -> pd.DataFrame:
     """02_features.py의 출력 데이터를 불러온다."""
-    path = proc / "features.parquet"
+    path = proc / "test_features.parquet"
     if not path.is_file():
         raise FileNotFoundError(f"{path} does not exist. Please run 02_features.py first.")
     return pd.read_parquet(path)
@@ -40,7 +47,7 @@ def load_features(proc: Path) -> pd.DataFrame:
 
 def load_news_features(proc: Path) -> pd.DataFrame:
     """종목·월 단위로 집계된 뉴스 변수를 불러온다."""
-    path = proc / "목표가상향_변수_합치기용.csv"
+    path = proc / "목표가상향_변수_2022이후.csv"
     if not path.is_file():
         raise FileNotFoundError(f"뉴스 변수 파일이 존재하지 않습니다: {path}")
     return pd.read_csv(path, dtype={"code": "string"})
@@ -145,16 +152,20 @@ def main() -> None:
     with CONFIG_PATH.open(encoding="utf-8") as config_file:
         cfg = yaml.safe_load(config_file)
     proc = Path(cfg["data_dir"]) / "processed"
-
     structured = load_features(proc)
-    news = load_news_features(proc)
+
+    news1 = pd.read_csv(proc / "목표가상향_변수_합치기용.csv", dtype={"code": "string"})
+    news2 = load_news_features(proc)
+    news = pd.concat([news1, news2], axis = 0, ignore_index=True)
+    news.to_csv(proc / "목표가상향_변수_2000_2025.csv", index=False, encoding="utf-8")
+
     merged = merge_structured_news(structured, news)
     result = fill_news_missing_values(merged)
 
-    output_file = proc / "model_input_raw.parquet"
+    output_file = proc / "test_model_input_raw.parquet"
     result.to_parquet(output_file, index=False)
     print(f"[join_news.py] 출력 데이터 저장 완료: {output_file}")
-    output_csv_file = proc / "model_input_raw.csv"
+    output_csv_file = proc / "test_model_input_raw.csv"
     result.to_csv(output_csv_file, index=False, encoding="utf-8")
     print(f"[join_news.py] CSV 데이터 저장 완료: {output_csv_file}")
     print(f"[join_news.py] 데이터 크기: {result.shape}")
