@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+@page{size:A4;margin:16mm 15mm}
+*{box-sizing:border-box}
+body{font-family:'Noto Sans KR','WenQuanYi Zen Hei',sans-serif;color:#1a1d24;font-size:10.5pt;line-height:1.55;margin:0}
+h1{font-size:20pt;font-weight:900;margin:0 0 2px;color:#0B2560}
+.sub{color:#5a6070;font-size:10pt;margin-bottom:14px}
+.dl{display:flex;gap:10px;margin:10px 0 18px}
+.dl div{flex:1;border:1.5px solid #1F4FD8;border-radius:8px;padding:8px 10px}
+.dl b{display:block;color:#1F4FD8;font-size:9pt}
+.dl span{font-weight:700;font-size:11.5pt}
+h2{font-size:13pt;margin:18px 0 6px;padding-bottom:4px;border-bottom:2px solid #1F4FD8;color:#0B2560}
+table{width:100%;border-collapse:collapse;margin-bottom:6px}
+th,td{border:1px solid #d5dae6;padding:6px 8px;vertical-align:top;text-align:left}
+th{background:#EAF0FA;font-weight:700;font-size:9.5pt}
+td.c{width:26px;text-align:center;font-size:12pt}
+td.w{white-space:nowrap;font-weight:500}
+.done td{color:#3b4150}
+.todo td.c{color:#1F4FD8}
+.tag{display:inline-block;font-size:8.5pt;font-weight:700;padding:1px 7px;border-radius:10px;background:#1F4FD8;color:#fff}
+.tag.g{background:#8b93a5}
+.note{background:#F4F6FB;border-left:4px solid #1F4FD8;padding:8px 12px;margin:8px 0;font-size:10pt}
+.warn{border-left-color:#C2410C;background:#FFF5EE}
+small{color:#5a6070}
+h2{break-after:avoid}table{break-inside:avoid}</style></head><body>
+<h1>질의응답 분담표</h1>
+<div class="sub">12/16 발표 · 발표는 위영섭 · 정아영, 질의응답은 4명 전원 · 질문이 나오면 영섭이 담당자를 지정</div>
+<div class="note"><b>마무리 멘트(감사 슬라이드).</b> "질문은 데이터는 은예원, 코드와 재현은 하이안, 가설과 결과는 저희가 답하겠습니다."<br>
+데이터·코드 질문이 안 나오면, 첫 답변 뒤 예원·이안이 "보충하자면"으로 한마디씩 덧붙이기.</div>
+<h2>은예원 · 데이터</h2>
+<table><tr><th style="width:34%">예상 질문</th><th>답</th></tr>
+<tr><td>데이터는 어디서, 언제 받았나?</td><td>배포 자료 10/26 수령. PBR·순매수·거래는 KRX(pykrx), CD91은 한국은행 ECOS. 수집일은 data_manifest.csv와 보고서 2.1절</td></tr>
+<tr><td>미래 정보는 어떻게 막았나?</td><td>순매수는 t월 마지막에서 두 번째 거래일까지, 베타의 무위험 수익률은 전월 값. 정답만 다음 달 수익률</td></tr>
+<tr><td>결측 처리는?</td><td>그달 순위로 바꾼 뒤 남는 결측은 0.5, 결측 표시 열 5개 함께 입력. PBR ≤ 0은 결측</td></tr>
+<tr><td>주식 발행의 액면분할은?</td><td>조정하지 않음. 순위 변환이라 그달 최상위·최하위로 가는 정도라 한계로 기록</td></tr>
+<tr><td>test 데이터를 미리 본 것 아닌가?</td><td>12/5에는 입력 생성에만 사용. IC는 동결(12/8)·사전 등록(12/11) 뒤 12/12에 처음 계산</td></tr>
+</table>
+<h2>하이안 · 코드 · 재현 · 모델</h2>
+<table><tr><th style="width:34%">예상 질문</th><th>답</th></tr>
+<tr><td>직접 돌려도 같은 결과가 나오나?</td><td>Docker + seed 42, run_all.py 한 줄. 다른 팀원 Windows 재실행에서도 예측 파일 해시 28eca286… 동일</td></tr>
+<tr><td>2026 예측은 어떻게 하나?</td><td>배포 파일 6개를 data/raw/에 넣고 build_dataset_2026.py → predict_2026.py. 재학습 없이 동결 모델 사용</td></tr>
+<tr><td>왜 RF·LightGBM 대신 XGBoost?</td><td>test 전 11/26에 결정. 당시 차이 유의하지 않음(t ≤ 1.2), 목표가 상향에 반응한 건 XGBoost뿐, RF 15배 느림. test 차이도 0.002 이내</td></tr>
+<tr><td>test 뒤에 모델을 고쳤나?</td><td>동결 커밋 0d492a6 뒤 모델 파일 해시 검사 후 한 번만 예측, 재학습 없음</td></tr>
+<tr><td>기사는 어떻게 모았나?</td><td>빅카인즈, 경제지 5곳, 전년 말 시총 상위 200종목 이름 검색. 원문은 재배포 금지라 제출하지 않고 재수집 절차 문서 제출</td></tr>
+</table>
+<h2>위영섭 · 정아영 · 가설 · 결과 · 해석</h2>
+<table><tr><th style="width:34%">예상 질문</th><th>답</th></tr>
+<tr><td>H1·H2가 반대로 나왔는데?</td><td>가설은 안 바꾸고 기각으로 적음. 반대 방향은 test 전 H1′·H2′로 등록해 한 번 판정 (H1′ 방향만 같음, H2′ 기각)</td></tr>
+<tr><td>tp_up은 4%만 1인데 의미가 있나?</td><td>예측 기여는 작지만 근거는 통제 후 FM 효과(+0.36%p, t 2.2). 상위 200 안에서는 IC +0.0046</td></tr>
+<tr><td>IC가 약했던 달은?</td><td>2025.10(−0.137), 2025.06 등 대형주가 시장을 끌어올린 달. 소형·저변동 쪽으로 기운 모형이라 하락장에서 강함 (하락장 0.195, 상승장 0.077)</td></tr>
+<tr><td>train보다 test IC가 높은 이유?</td><td>train 0.0971은 낙관적일 것으로 봤으나 test 0.1309. 2022 하락장 영향이 크고, 95% 구간 0.100–0.161로 아래쪽도 train 수준</td></tr>
+</table>
+</body></html>
