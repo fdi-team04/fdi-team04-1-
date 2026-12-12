@@ -49,7 +49,7 @@ flowchart TD
     end
 
     subgraph NEWS["뉴스 준비 (run_all 밖, src/news/)"]
-        RC3["run_clean3.py<br/>(news_clean.py + tables/company_list.csv)"]
+        RC3["run_clean3.py<br/>(news_clean.py + 아영_정리보정.py + tables/company_list.csv)"]
         ART["articles_clean.csv<br/>(원문 포함, 드라이브)"]
         SCR["영섭_테마스크리닝.py<br/>(theme_rules.py)"]
         THM["theme_monthly.csv"]
@@ -153,7 +153,7 @@ flowchart TD
 
 | 순서 | 실행 | 입력 → 출력 |
 |---|---|---|
-| 1 | `python src/news/run_clean3.py <기사 엑셀 폴더> <출력 폴더>` | 엑셀 + `tables/company_list.csv` → `articles_clean.csv`, `article_counts_code_month.csv`, `deduped_names.pkl` |
+| 1 | `python src/news/run_clean3.py <기사 엑셀 폴더> <출력 폴더>` (2022 이후는 앞에 `COMPANY_LIST=tables/company_list_최종.csv`) | 엑셀 + 회사 목록, 매칭 보정(`아영_정리보정.py`: 이름 사용 기간 + match_rules v2) → `articles_clean.csv`, `article_counts_code_month.csv`, `deduped_names.pkl` |
 | 2 | `python src/news/영섭_테마스크리닝.py articles_clean.csv` (train) / `… --start=2022-01 --end=2026-06` (2022 이후) | → `theme_monthly.csv` (회사×월 테마별 기사 수, 원문 없음) |
 | 3a | `python src/news/영섭_목표가변수만들기.py theme_monthly.csv <정형 원자료>` | → `목표가상향_변수_합치기용.csv` → `tables/`로 복사. 정형 원자료는 Month·Stock_Code·market_cap·adjusted_monthly_return·target 열이 있는 파일 (02 `--build`가 남기는 `train_all_fts.csv`) |
 | 3b | `python src/news/영섭_목표가변수_2022이후.py theme_monthly.csv <수집대상 폴더> 2022-01 2026-06` | `수집대상_*` → `목표가상향_변수_2022이후.csv` → `tables/`로 복사 |
@@ -228,10 +228,10 @@ flowchart TD
 
 | 항목 | 내용 | 담당 |
 |---|---|---|
-| 2022이후 뉴스 표 | ⚠ **`--final` 전에 확인 필요.** 12/8 커밋본에서 1년 내내 기사 0건인 수집 대상이 해마다 10~12종목 (train 2017~2021은 0~2종목). 예: 오리온(271560, 2019~21 기사 920건 → 2022~ 0건), 한국콜마 514 → 0, NHN 489 → 0, 종근당 459 → 0, SK케미칼 428 → 0, 우리금융지주 427 → 0, BGF리테일·녹십자·코스맥스·풍산·영원무역도 0. 수집(검색어) 또는 이름 매칭 문제로 보이며, 이대로면 이 종목들은 news_missing 0·tp_up 0으로 들어간다. `--final` 뒤에는 표를 고쳐 다시 예측할 수 없다 | 영섭·이안 |
+| 2022이후 뉴스 표 | ⚠ **`--final` 전에 확인 필요.** 12/8 커밋본에서 1년 내내 기사 0건인 수집 대상이 해마다 10~12종목 (train 2017~2021은 0~2종목). 예: 오리온(271560, 2019~21 기사 920건 → 2022~ 0건), 한국콜마 514 → 0, NHN 489 → 0, 종근당 459 → 0, SK케미칼 428 → 0, 우리금융지주 427 → 0, BGF리테일·녹십자·코스맥스·풍산·영원무역도 0. 수집(검색어) 또는 이름 매칭 문제로 보이며, 이대로면 이 종목들은 news_missing 0·tp_up 0으로 들어간다. 12/12 원인 확인: run_clean3에 train 때 쓴 매칭 보정(`아영_정리보정.py`)이 빠져 있어, 지주사 분할로 이름이 겹치는 종목 기사가 모호 기사로 모두 빠졌다. 보정을 넣었으므로 **2022 이후 기사로 run_clean3 → 테마스크리닝 → 영섭_목표가변수_2022이후를 다시 돌려 표를 바꾼 뒤** `--final`. `--final` 뒤에는 표를 고쳐 다시 예측할 수 없다 | 영섭·이안 |
 | CD91 금리 | ✅ 12/7 확인: 드라이브 `RiskFree_Rate_CD91.csv`가 2000-01 ~ 2025-12 (2026년분은 `RiskFree_Rate_CD91_2026.csv`) | 예원 |
 | 02 계산 설정 | ✅ 12/12 해결. `build_features`의 고유변동성 호출에 예원 설정(초과수익률, 최소 12개월, ddof=1)을 명시. 이 코드로 다시 계산한 train 162,578행·test 35,554행이 드라이브의 예원 파일과 값까지 같고, 동결 학습 데이터 해시(`a205a6ce…`)도 같다. 그 전 코드로 만든 `test_features.parquet`는 지우고 다시 만든다 | 예원·이안 |
 | 회사 목록 2022 추가분 | ✅ `company_list_최종.csv`(+33종목)로 12/8 커밋 | 영섭 |
-| 매칭 보정 | `아영_정리보정.py`(match_rules 후처리)는 넣지 않음. 2022 정리 때 쓰면 함께 넣어야 train과 같은 방식 | 아영·영섭 |
+| 매칭 보정 | ✅ 12/12 `src/news/아영_정리보정.py`를 넣고 run_clean3가 쓰게 함 (train과 같은 방식). 예시 제목 14건 매칭 확인. 남은 확인: train 기사로 다시 돌려 1,291,011건·train 표와 같은지 | 아영·영섭 |
 | 제출 형식 | `predictions_self_test.csv` 열(month, code, score)이 공지 형식과 맞는지 확인. 2026 `predictions.csv`는 2026 자료가 생기면 추가 | 이안 |
 | 비교 모델 | 동결 문서 7절 LightGBM·랜덤포레스트 test IC 보고 코드는 아직 없음 | 이안 |

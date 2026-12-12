@@ -100,6 +100,7 @@ ctrl + C
 | 3 | `python src/news/영섭_목표가변수_2022이후.py <출력 폴더>/theme_monthly.csv <수집대상 폴더> 2022-01 2026-06` | `목표가상향_변수_2022이후.csv` → `tables/`로 옮김 |
 
 - 2022 이후 기사는 신규 종목이 들어간 회사 목록으로 정리한다: 1번 앞에 `COMPANY_LIST=tables/company_list_최종.csv`를 붙인다 (기본값은 `company_list.csv`).
+- 1번은 train과 같은 매칭 보정(`아영_정리보정.py`: 이름 사용 기간 + match_rules v2)을 거친다. 12/12 전 코드는 이 보정이 빠져 있어서 지주사 분할로 이름이 겹치는 종목(오리온, 종근당, BGF리테일, 우리금융지주 등)의 기사가 모두 빠졌다. 출력 폴더의 `deduped_names.pkl`이 있으면 엑셀을 다시 읽지 않고 빨리 끝난다.
 - 3번의 `<수집대상 폴더>`는 `수집대상_2022_상위200.csv` ~ `수집대상_2026_상위200.csv`가 있는 폴더다. 이 파일들은 12/8에 git에서 뺐으므로 드라이브에서 받는다 (영섭 작성).
 
 ## 파일 구조
@@ -128,14 +129,16 @@ fdi-team04-1-/
     │   ├── 06_explain.py            Fama-MacBeth, SHAP
     │   ├── make_trading_days.py     (지금 쓰지 않음)
     │   └── news/                    뉴스 표 만들기 (run_all 밖)
-    │       ├── run_clean3.py        기사 정리 (news_clean.py의 함수 사용)
+    │       ├── run_clean3.py        기사 정리 (news_clean.py + 아영_정리보정.py)
+    │       ├── 아영_정리보정.py       매칭 보정: 이름 사용 기간 + match_rules v2 후처리 (train과 같은 방식)
     │       ├── news_clean.py
     │       ├── 영섭_테마스크리닝.py   테마별 기사 수 (theme_rules.py 규칙)
     │       ├── theme_rules.py
     │       ├── 영섭_목표가변수만들기.py      train tp 표
     │       ├── 영섭_목표가변수_2022이후.py   2022 이후 tp 표
     │       ├── 영섭_수집대상만들기.py        수집 대상 상위 200
-    │       ├── match_rules.py, recall_sample.py, dart_fetch2.py   참고용
+    │       ├── match_rules.py       매칭 규칙 v2 (아영_정리보정.py가 씀)
+    │       ├── recall_sample.py, dart_fetch2.py   참고용
     │       └── 최종코드_안내_영섭.md
     ├── tables/                      작은 표 (원문 없음, Git에 올림)
     │   ├── company_list.csv         회사 목록 (12/4 최종, run_clean3 기본값)
@@ -196,7 +199,7 @@ Quant/data/
 | `Quant/src/04_model.py` | 모델 입력 준비(월별 순위·결측 표시 5개) + 검증 IC 예측, `--freeze` 동결 학습, `--final` test 예측 | 이안 |
 | `Quant/src/05_evaluate.py` | 월별 Spearman IC, 단계 판정 (전체·상위 200) | 아영 |
 | `Quant/src/06_explain.py` | 방향 확인과 해석 (Fama-MacBeth: 정형 9개·H3·H4·규모별, SHAP) | 이안 |
-| `Quant/src/news/` | `run_clean3.py`·`news_clean.py`(기사 정리), `영섭_*.py`·`theme_rules.py`(tp 표), `match_rules.py`, `recall_sample.py`, `dart_fetch2.py` | B |
+| `Quant/src/news/` | `run_clean3.py`·`news_clean.py`·`아영_정리보정.py`(기사 정리·매칭 보정), `영섭_*.py`·`theme_rules.py`(tp 표), `match_rules.py`, `recall_sample.py`, `dart_fetch2.py` | B |
 | `Quant/tables/` | `company_list.csv`(12/4 최종), `company_list_최종.csv`(+2022 이후 신규), `목표가상향_변수_합치기용.csv`, `목표가상향_변수_2022이후.csv`, `겹치는이름_최종_근거.csv` | B |
 | `Quant/models/` | 동결 모델과 해시 (`04 --freeze`) | 이안 |
 | `Quant/data/` | `Project/` 배포 18개 파일, `processed/` 외부 자료와 결과 (Git 제외, 각자 드라이브에서 받음) | 각자 |
