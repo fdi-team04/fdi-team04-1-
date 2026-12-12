@@ -5002,7 +5002,8 @@ def build_features(save_train: bool = True, save_test: bool = True) -> None:
     df = calculate_shares_outstanding_growth(df, max_fill_months=3, save_path=PROC / "train_shares_growth.csv")
     df = calculate_market_beta_24m(input_df=df, window=24, min_periods=12)
     # 동결 학습 데이터(예원 12/4 features.parquet)와 같은 계산: 초과수익률, 최소 12개월, 표본표준편차(ddof=1).
-    # 12/12 대조: 이 설정으로 train 162,578행·test 35,554행이 예원 파일과 값까지 같다 (기본값 그대로면 test ivol이 거의 모든 행에서 다름)
+    # 12/12 Docker 대조: 이 설정으로 다시 계산한 train 162,578행·test 36,305행이 드라이브 예원 파일과 값이 같다 (1e-9 이내).
+    # 기본값(원수익률·ddof=2)이면 ivol이 거의 모든 행에서 다르다. 학습 데이터 해시는 부동소수 끝자리 차이로 달라진다 (docs/data_pipeline.md 9절)
     df = calculate_idiosyncratic_volatility_24m(input_df=df, window=24, min_periods=12, excess_return=True, ddof=1)
     df = calculate_momentum_6m(base_df=df, min_months=4)
     df = calculate_turnover(df)
