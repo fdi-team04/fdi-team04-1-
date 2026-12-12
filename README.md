@@ -35,20 +35,20 @@ git checkout merge-test2-into-main
 받은 파일은 전부 Quant/data/processed/에 넣는다
 
 ```
-팀 드라이브 (위 링크)
-├── 정형 데이터/
-│   ├── 01, 02 파일 출력 데이터/   features.parquet, panel.parquet, test_panel.parquet
-│   ├── 외부 데이터 (2000-2021)/   monthly_investor_kospi_2000_2021.csv, monthly_trading_2000_2021.csv,
-│   │                              pbr.csv, RiskFree_Rate_CD91.csv
-│   └── 외부 데이터 (2022-2025)/   monthly_investor_kospi_2022_2025.csv, monthly_trading_2022_2025.csv,
-│                                  pbr_2022_2025.csv
-└── 최종실행결과/final_processed/   predictions_self_test.csv (공식 제출 파일, 6번에서 비교용)
+제출용 드라이브 (위 링크, 하위 폴더 없이 16개)
+├── 재현용 10개 (이 절차에서 받음)
+│     panel.parquet, test_panel.parquet, features.parquet,
+│     monthly_investor_kospi_2000_2021.csv, monthly_investor_kospi_2022_2025.csv,
+│     monthly_trading_2000_2021.csv, monthly_trading_2022_2025.csv,
+│     pbr.csv, pbr_2022_2025.csv, RiskFree_Rate_CD91.csv
+├── 2026용 5개 (ZIP의 Quant/data/processed/에 이미 있음, 이 절차에서는 받지 않음)
+└── predictions_self_test.csv (공식 제출 파일, 6번 비교용. ZIP 맨 위에도 있음)
 ```
 
 받은 10개는 모두 `Quant/data/processed/`에 하위 폴더 없이 넣는다.
 
 - 같은 폴더의 다른 파일(`test_features.parquet`, `train_investor_riskfree_pbr_trading.csv`, `test_investor_riskfree_pbr_trading.csv`)은 받지 않는다.
-- 드라이브 맨 위의 `외부데이터` 폴더(DART·KRX)와 `정형 데이터/외부 데이터 (2026)`도 이 절차에서는 쓰지 않는다.
+- 드라이브의 2026용 5개는 이 절차에서 쓰지 않는다 (2026 예측용, `Quant/src/README_2026.md`).
 - `features.parquet`는 동결 모델을 학습한 파일 그대로다. 02로 다시 계산하면 값은 같아도 끝자리 차이로 순위 동점 처리가 달라진다 (아래 "동결과 최종 예측" 참고).
 - 위 10개 말고는 넣지 않는다. 특히 예전에 만든 `test_features.parquet`가 있으면 02가 새로 만들지 않고 그 파일을 쓰므로 지운다.
 - 배포 18개 파일(`Quant/data/Project/`)은 이 절차에서 쓰지 않는다. 패널 파일이 있으면 01이 건너뛴다.
@@ -137,7 +137,7 @@ Windows 명령 프롬프트는 `certutil -hashfile Quant\data\processed\predicti
 | `ic_summary.csv`의 `all,test,xgb/5` 평균 IC | 0.1309 (`0.13085102…`) |
 | `ic_summary.csv`의 `all,valid,xgb/5` 평균 IC | 0.0971 |
 
-공식 실행의 제출 파일은 드라이브 `최종실행결과/final_processed/predictions_self_test.csv`에 있다. 받아서 해시를 비교해도 된다.
+공식 실행의 제출 파일은 ZIP 맨 위와 제출용 드라이브의 `predictions_self_test.csv`다. 받아서 해시를 비교해도 된다.
 
 - 2026-12-12 Apple M 계열(arm64) Docker에서 이 절차로 확인했다. 공식 실행 기록에는 x86 Docker에서도 같은 해시가 나왔다고 적혀 있다. 해시가 다르면 위 IC 값으로 대조한다 (CPU에 따라 소수점 끝자리가 달라질 수 있다).
 - 처음부터 다시 하려면 `Quant/data/processed/`에서 2번의 10개 말고 생긴 파일을 지운다. 특히 `test_features.parquet`가 남아 있으면 02가 다시 만들지 않는다.
@@ -234,8 +234,8 @@ docker compose stop pipeline
 
 | 파일 (`Quant/data/processed/`) | 쓰는 변수 | 받는 법 |
 |---|---|---|
-| `monthly_investor_kospi_2000_2021.csv`, `pbr.csv`, `monthly_trading_2000_2021.csv` (+ `_2022_2025` 3개) | 개인·외국인 순매수, B/M, 거래 변수 | 팀 드라이브 `정형 데이터/외부 데이터 (2000-2021)`, `(2022-2025)`. 직접 받으려면 `python src/02_features.py --collect` (pykrx·exchange_calendars 설치, `.env`에 `KRX_ID`·`KRX_PW`) |
-| `RiskFree_Rate_CD91.csv` | 베타 | 팀 드라이브 `정형 데이터/외부 데이터 (2000-2021)` (2000-01 ~ 2025-12). 원천은 한국은행 ECOS CD(91일) 월평균 금리 |
+| `monthly_investor_kospi_2000_2021.csv`, `pbr.csv`, `monthly_trading_2000_2021.csv` (+ `_2022_2025` 3개) | 개인·외국인 순매수, B/M, 거래 변수 | 제출용 드라이브 (위 링크). 직접 받으려면 `python src/02_features.py --collect` (pykrx·exchange_calendars 설치, `.env`에 `KRX_ID`·`KRX_PW`) |
+| `RiskFree_Rate_CD91.csv` | 베타 | 제출용 드라이브 (위 링크, 2000-01 ~ 2025-12). 원천은 한국은행 ECOS CD(91일) 월평균 금리 |
 
 ### 준비 2: 뉴스 표 (03 입력)
 
@@ -378,7 +378,7 @@ Quant/data/
 | 항목 | 값 |
 |---|---|
 | 커밋·태그 | `0d492a6` (`model-freeze`), Docker로 학습 |
-| 학습 데이터 | `features.parquet` (드라이브 `정형 데이터/01, 02 파일 출력 데이터`, 12/4 버전과 같은 값) + `tables/목표가상향_변수_합치기용.csv` |
+| 학습 데이터 | `features.parquet` (제출용 드라이브, 12/4 버전과 같은 값) + `tables/목표가상향_변수_합치기용.csv` |
 | 학습 행 | 162,578행, 2002-04 ~ 2021-11 |
 | 학습 데이터 해시 (sha256) | `a205a6ce75254f349629369337d9ef8bace5c5ef453b3484a858992d75484fce` |
 | 모델 파일 해시 (sha256) | `212e9e95d101c7cd92b24f6b77b2193dd6393c537839a66530a96c80c3df12aa` |

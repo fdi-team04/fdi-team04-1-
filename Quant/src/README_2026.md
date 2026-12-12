@@ -24,7 +24,7 @@ Quant/data/
 │   ├── test_2026__raw_month_end_market_cap.csv
 │   ├── test_2026__raw_month_end_price.csv
 │   └── test_2026__raw_month_end_shares_outstanding.csv
-└── processed/                                   팀 드라이브 "2026 평가 데이터" 폴더의 5개
+└── processed/                                   외부 자료 5개 (ZIP에 이미 들어 있음)
     ├── monthly_investor_kospi_2026_01_2026_07.csv
     ├── monthly_trading_2026_01_2026_07.csv
     ├── pbr_2026.csv
@@ -32,7 +32,7 @@ Quant/data/
     └── test_investor_riskfree_pbr_trading.csv   2022-01 ~ 2025-12 과거 자료 (24개월 베타·변동성 계산용)
 ```
 
-팀 드라이브: https://drive.google.com/drive/folders/10KvLOTPNMj8fSRgCIDSxibG9YGLlMwo_
+외부 자료 5개는 이 ZIP의 `Quant/data/processed/`에 이미 들어 있다 (같은 파일: https://drive.google.com/drive/folders/1buTViE-Y8CRLBkn9RaNOndnt_m4Si_jV)
 
 - 배포 파일은 test 배포 파일과 같은 형식이고, 이름이 `test_2026__항목.csv`여야 한다. 이름이 다르면 위 이름으로 바꿔서 넣는다.
 - 배포 파일에 **2026-01 ~ 06 모든 달의 수익률**이 있어야 한다. 변수 월(t)의 정답은 다음 달 수익률이라, 6월 수익률이 없으면 5월 행이 빠지고 스크립트가 멈춘다 (train·test와 같은 행 규칙).

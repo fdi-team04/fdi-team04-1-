@@ -92,8 +92,6 @@ def make_model(name: str):
         return Ridge()  # 변수가 이미 0~1 순위값이라 스케일링하지 않는다
     raise ValueError(f"모르는 모델: {name}")
 
-    
-
 
 def rank_target(df: pd.DataFrame) -> pd.Series:
     """학습용 y = 매달 종목 간 다음 달 수익률 순위 (0~1)
