@@ -31,20 +31,20 @@ git checkout merge-test2-into-main
 
 ### 2. 드라이브에서 받을 파일 (10개, 약 46MB)
 
-팀 드라이브 `금융데이터인텔리젼스` 폴더(팀 공지 링크) 안의 `정형 데이터` 폴더에서 받는다. 모두 `Quant/data/processed/`에 하위 폴더 없이 넣는다.
+팀 드라이브: https://drive.google.com/drive/folders/10KvLOTPNMj8fSRgCIDSxibG9YGLlMwo_
 
-| 드라이브 폴더 | 받을 파일 | 드라이브에 표시되는 크기 |
-|---|---|---|
-| `정형 데이터/01, 02 파일 출력 데이터` | `features.parquet` | 15MB |
-| | `panel.parquet` | 3.8MB |
-| | `test_panel.parquet` | 911KB |
-| `정형 데이터/외부 데이터 (2000-2021)` | `monthly_investor_kospi_2000_2021.csv` | 7.8MB |
-| | `monthly_trading_2000_2021.csv` | 9.1MB |
-| | `pbr.csv` | 4.6MB |
-| | `RiskFree_Rate_CD91.csv` | 5KB |
-| `정형 데이터/외부 데이터 (2022-2025)` | `monthly_investor_kospi_2022_2025.csv` | 1.6MB |
-| | `monthly_trading_2022_2025.csv` | 1.8MB |
-| | `pbr_2022_2025.csv` | 927KB |
+```
+팀 드라이브 (위 링크)
+├── 정형 데이터/
+│   ├── 01, 02 파일 출력 데이터/   features.parquet, panel.parquet, test_panel.parquet
+│   ├── 외부 데이터 (2000-2021)/   monthly_investor_kospi_2000_2021.csv, monthly_trading_2000_2021.csv,
+│   │                              pbr.csv, RiskFree_Rate_CD91.csv
+│   └── 외부 데이터 (2022-2025)/   monthly_investor_kospi_2022_2025.csv, monthly_trading_2022_2025.csv,
+│                                  pbr_2022_2025.csv
+└── 최종실행결과/final_processed/   predictions_self_test.csv (공식 제출 파일, 6번에서 비교용)
+```
+
+받은 10개는 모두 `Quant/data/processed/`에 하위 폴더 없이 넣는다.
 
 - 같은 폴더의 다른 파일(`test_features.parquet`, `train_investor_riskfree_pbr_trading.csv`, `test_investor_riskfree_pbr_trading.csv`)은 받지 않는다.
 - 드라이브 맨 위의 `외부데이터` 폴더(DART·KRX)와 `정형 데이터/외부 데이터 (2026)`도 이 절차에서는 쓰지 않는다.
