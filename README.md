@@ -2,6 +2,132 @@
 
 금융데이터인텔리전스(2026-2) 팀 프로젝트. 매월 말까지 알 수 있는 정보로 다음 달 종목별 수익률 순위를 예측한다.
 
+## 재현: 최종 예측 다시 만들기
+
+공식 최종 예측(`--final`)은 2026-12-12에 **한 번** 실행했다. 동결 모델(`Quant/models/`, 태그 `model-freeze`)을 재학습 없이 썼다. 아래 절차는 처음 보는 사람이 그 결과를 똑같이 다시 만들어 확인하는 점검이다. 동결 모델을 읽기만 하므로 제출 결과는 바뀌지 않는다. `--freeze`는 실행하지 않는다.
+
+공식 실행은 test 정형 파일로 드라이브 12/9 `test_features.parquet`를 썼다. 이 절차는 그 파일을 받지 않고 02로 새로 만든다. 새로 만든 파일로도 예측이 바이트까지 같다.
+
+### 1. 준비
+
+- Docker Desktop을 켜 둔다. 명령은 모두 저장소 맨 위 폴더(`docker-compose.yml`이 있는 곳)에서 입력한다.
+- 저장소를 받는다.
+
+```bash
+git clone https://github.com/fdi-team04/fdi-team04-1-.git
+```
+
+```bash
+cd fdi-team04-1-
+```
+
+`main`에 아직 머지되기 전이면 브랜치를 바꾼다.
+
+```bash
+git checkout merge-test2-into-main
+```
+
+동결 모델(`Quant/models/`)과 뉴스 표(`Quant/tables/`)는 Git에 있으므로 따로 받지 않는다.
+
+### 2. 드라이브에서 받을 파일 (10개)
+
+모두 `Quant/data/processed/`에 하위 폴더 없이 넣는다.
+
+| 파일 | 팀 드라이브 폴더 |
+|---|---|
+| `panel.parquet`, `test_panel.parquet`, `features.parquet` | `정형 데이터/01, 02 파일 출력 데이터` |
+| `monthly_investor_kospi_2000_2021.csv`, `monthly_investor_kospi_2022_2025.csv` | `외부 데이터` |
+| `pbr.csv`, `pbr_2022_2025.csv` | `외부 데이터` |
+| `monthly_trading_2000_2021.csv`, `monthly_trading_2022_2025.csv` | `외부 데이터` |
+| `RiskFree_Rate_CD91.csv` | `외부 데이터 (2000-2021)` |
+
+- `features.parquet`는 동결 모델을 학습한 파일 그대로다. 02로 다시 계산하면 값은 같아도 끝자리 차이로 순위 동점 처리가 달라진다 (아래 "동결과 최종 예측" 참고).
+- 위 10개 말고는 넣지 않는다. 특히 예전에 만든 `test_features.parquet`가 있으면 02가 새로 만들지 않고 그 파일을 쓰므로 지운다.
+- 배포 18개 파일(`Quant/data/Project/`)은 이 절차에서 쓰지 않는다. 패널 파일이 있으면 01이 건너뛴다.
+
+### 3. `data/` 폴더 구조 (실행 전)
+
+```
+Quant/data/
+└── processed/
+    ├── panel.parquet
+    ├── test_panel.parquet
+    ├── features.parquet
+    ├── monthly_investor_kospi_2000_2021.csv
+    ├── monthly_investor_kospi_2022_2025.csv
+    ├── pbr.csv
+    ├── pbr_2022_2025.csv
+    ├── monthly_trading_2000_2021.csv
+    ├── monthly_trading_2022_2025.csv
+    └── RiskFree_Rate_CD91.csv
+```
+
+### 4. 받은 파일 확인
+
+`Quant/data` 폴더로 가서 해시 목록(`Quant/inputs_sha256.txt`)과 대조한다. 10줄이 모두 `OK`여야 한다.
+
+```bash
+cd Quant/data
+```
+
+macOS:
+
+```bash
+shasum -a 256 -c ../inputs_sha256.txt
+```
+
+Windows(Git Bash)·Linux:
+
+```bash
+sha256sum -c ../inputs_sha256.txt
+```
+
+`FAILED`가 나온 파일은 드라이브에서 다시 받는다.
+
+```bash
+cd ../..
+```
+
+### 5. 실행
+
+처음 한 번은 이미지를 만든다 (몇 분 걸린다).
+
+```bash
+docker compose build
+```
+
+최종 예측을 다시 만든다. 01 → 06을 모두 돌리며 3분쯤 걸린다 (Apple M 계열 CPU에서 약 2분 40초, 이미지 빌드 시간 제외).
+
+```bash
+docker compose run --rm pipeline python run_all.py --all --final
+```
+
+로그에서 확인할 줄:
+
+- `[01] data/processed/panel.parquet 있음 → 건너뜀`, `[01] data/processed/test_panel.parquet 있음 → 건너뜀`
+- `[02] features.parquet 있음 → 그대로 두고 test_features.parquet만 만든다`
+- `[04] predictions_self_test.csv 저장: 예측 대상 월 2022-01 ~ 2025-12, 36,305행 (동결 모델, 재학습 없음)`
+- `[04] 경고`로 시작하는 줄이 없어야 한다
+
+### 6. 결과 확인
+
+```bash
+shasum -a 256 Quant/data/processed/predictions_self_test.csv
+```
+
+Windows PowerShell은 `Get-FileHash Quant\data\processed\predictions_self_test.csv`(대문자로 나온다).
+
+| 확인할 것 | 기대값 |
+|---|---|
+| `predictions_self_test.csv` sha256 | `28eca286378db4f159378441e3a302fd0bec638b8a544e83ba0c1b66f93b3656` |
+| `predictions_self_test.csv` 행 수 | 36,305행 (헤더 제외), 열 `month, code, score` |
+| `ic_summary.csv`의 `all,test,xgb/5` 평균 IC | 0.1309 (`0.13085102…`) |
+| `ic_summary.csv`의 `all,valid,xgb/5` 평균 IC | 0.0971 |
+
+- 2026-12-12 Apple M 계열(arm64) Docker에서 이 절차로 확인했다. 공식 실행 기록에는 x86 Docker에서도 같은 해시가 나왔다고 적혀 있다. 해시가 다르면 위 IC 값으로 대조한다 (CPU에 따라 소수점 끝자리가 달라질 수 있다).
+- 처음부터 다시 하려면 `Quant/data/processed/`에서 2번의 10개 말고 생긴 파일을 지운다. 특히 `test_features.parquet`가 남아 있으면 02가 다시 만들지 않는다.
+- 패널 파일을 넣지 않으면 01이 배포 18개 파일(`Quant/data/Project/`)로 패널을 새로 만든다. 이렇게 만든 패널은 드라이브 패널과 행·열이 같고, `test_panel`의 `market_cap` 439행만 맨 끝 자리(상대 오차 1e-16)가 다르다. 그래도 36,305행 중 2행의 점수가 달라져(최대 0.002) 해시가 달라진다(`fd3fff47…`, test IC 0.130849). 같은 해시를 내려면 드라이브의 패널 파일을 쓴다.
+
 ## 실행 (Docker)
 
 Docker Desktop을 켠 상태에서, 모든 명령은 저장소 맨 위 폴더(`docker-compose.yml`이 있는 곳)에서 입력한다.
@@ -113,6 +239,7 @@ fdi-team04-1-/
 ├── README.md
 ├── docker-compose.yml               Docker 실행 설정 (Quant/를 컨테이너 /app에 연결)
 ├── .gitignore                       data/, .env, *.xlsx 제외
+├── .gitattributes                   inputs_sha256.txt 줄바꿈을 LF로 고정 (Windows에서도 해시 대조가 되게)
 ├── docs/
 │   ├── data_pipeline.md             데이터 흐름·중간 파일·구조도 (자세한 판)
 │   └── news_README.md               뉴스 변수(tp_up) 만드는 법
@@ -121,6 +248,7 @@ fdi-team04-1-/
     ├── requirements.txt             패키지 버전 고정
     ├── config.yaml                  기간, 경로, seed, XGBoost 설정, test_refit: none
     ├── run_all.py                   src/0*.py를 번호 순서로 실행
+    ├── inputs_sha256.txt            재현 입력 10개의 sha256 (위 "재현" 절 4번)
     ├── src/
     │   ├── 01_load_clean.py         배포 18개 → panel
     │   ├── 02_features.py           panel + 외부 자료 → features
@@ -169,9 +297,9 @@ Quant/data/
 │   ├── pbr.csv,  pbr_2022_2025.csv
 │   ├── monthly_trading_2000_2021.csv,  monthly_trading_2022_2025.csv
 │   ├── RiskFree_Rate_CD91.csv
-│   │  # 01·02 결과 (드라이브 "01, 02 파일 출력 데이터"에서 받아도 됨)
+│   │  # 01·02 결과 (드라이브 "01, 02 파일 출력 데이터". 재현할 때는 panel·test_panel·features를 받아 넣는다: 위 "재현" 절)
 │   ├── panel.parquet,  test_panel.parquet,  features.parquet
-│   ├── test_features.parquet        02가 만듦 (드라이브 파일은 2021-12 행이 없어 쓰지 않음)
+│   ├── test_features.parquet        02가 만듦 (--final에 쓴 드라이브 12/9 파일과 같은 값)
 │   │  # 03 ~ 06 결과 (run_all이 만듦)
 │   ├── model_input.parquet,  predictions.parquet,  predictions_self_test.csv (--final)
 │   ├── ic_*.csv,  ic_valid.png,  ic_test.png (--final 뒤)
