@@ -149,28 +149,34 @@ Docker Desktop을 켠 상태에서, 모든 명령은 저장소 맨 위 폴더(`d
 ### 빌드
 
 ```bash
-docker compose up --build
+docker compose build pipeline
 ```
-처음에는 Python 패키지를 받느라 몇 분 걸린다. 마지막에 `ERROR` 없이 끝나면 성공이다.
+처음에는 Python 패키지를 받느라 몇 분 걸린다. 이 명령은 이미지만 빌드하고 파이프라인은 실행하지 않는다.
 
-### 확인
+### 환경 켜기
 
 ```bash
-docker compose up --build
+docker compose up -d pipeline
 ```
+컨테이너가 대기 상태로 켜진다. 파이프라인은 자동 실행되지 않는다.
 
-### 나가기
+### 파이프라인 실행
 ```bash
-ctrl + C
+docker compose run --rm pipeline python run_all.py
 ```
 
-`▶ src/03_join_news.py`부터 `▶ src/06_explain.py`까지 출력되면 준비 끝이다.
+특정 스크립트만 실행하려면 명령을 바꾼다. 예: `docker compose run --rm pipeline python src/compare_models.py`
+
+### 환경 끄기
+```bash
+docker compose stop pipeline
+```
 
 ### 평소 사용
 
 1. `git pull`
 2. `Quant/requirements.txt`나 `Quant/Dockerfile`이 바뀌었으면 `docker compose build`
-3. `docker compose run --rm pipeline`
+3. 파이프라인이 필요할 때만 `docker compose run --rm pipeline python run_all.py`
 
 | 바꾼 것 | 다시 빌드? |
 |---|---|

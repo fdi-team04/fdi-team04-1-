@@ -8,4 +8,4 @@ services:
     env_file:
       - path: .env
         required: false         # .env 없어도 실행됨
-    command: python run_all.py
+    command: ["sleep", "infinity"]
