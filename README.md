@@ -62,6 +62,7 @@ ctrl + C
 | `docker compose run --rm pipeline python run_all.py --all` | `python run_all.py --all` | 01 → 06 | 배포 데이터부터, 또는 `test_features.parquet`를 만들 때 |
 | `docker compose run --rm pipeline python run_all.py --freeze` | `python run_all.py --freeze` | 03 → 06 + 동결 모델 저장 | 동결할 때 한 번 |
 | `docker compose run --rm pipeline python run_all.py --final` | `python run_all.py --final` | 03 → 06 + test 예측 | 동결 커밋·태그 **뒤에** 한 번 |
+| `docker compose run --rm pipeline python src/build_dataset_2026.py` | `python src/build_dataset_2026.py` | 2026 입력 `model_input_raw_2026` (2025-12 ~ 2026-05 행) | 2026 배포 자료가 생긴 뒤 (필요한 파일: 드라이브 `2026 평가 데이터/README_2026.md`) |
 
 옵션은 각 단계에 그대로 전달된다 (`--all --rebuild`이면 01을 다시 만들고, `--all --build`이면 02를 다시 계산). 보고서에 쓰는 결과는 Docker로 낸다.
 
