@@ -327,7 +327,7 @@ Quant/data/
 │   └── explain_fm.csv,  explain_shap.csv,  explain_shap.png
 ├── news/                            (선택) run_clean3 결과. 뉴스 표를 새로 만들 때만
 │   ├── train/                       articles_clean.csv, article_counts_code_month.csv, deduped_names.pkl
-│   └── 2022이후/                    같은 구성. train과 꼭 나눔 (캐시·결과 파일 이름이 같아 덮어씀)
+│   └── test/                    같은 구성. train과 꼭 나눔 (캐시·결과 파일 이름이 같아 덮어씀)
 └── archive/                         (선택) 쓰지 않는 옛 파일 보관. 코드는 읽지 않음
 ```
 
