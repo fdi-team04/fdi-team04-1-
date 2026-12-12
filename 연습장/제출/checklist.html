@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+@page{size:A4;margin:16mm 15mm}
+*{box-sizing:border-box}
+body{font-family:'Noto Sans KR','WenQuanYi Zen Hei',sans-serif;color:#1a1d24;font-size:10.5pt;line-height:1.55;margin:0}
+h1{font-size:20pt;font-weight:900;margin:0 0 2px;color:#0B2560}
+.sub{color:#5a6070;font-size:10pt;margin-bottom:14px}
+.dl{display:flex;gap:10px;margin:10px 0 18px}
+.dl div{flex:1;border:1.5px solid #1F4FD8;border-radius:8px;padding:8px 10px}
+.dl b{display:block;color:#1F4FD8;font-size:9pt}
+.dl span{font-weight:700;font-size:11.5pt}
+h2{font-size:13pt;margin:18px 0 6px;padding-bottom:4px;border-bottom:2px solid #1F4FD8;color:#0B2560}
+table{width:100%;border-collapse:collapse;margin-bottom:6px}
+th,td{border:1px solid #d5dae6;padding:6px 8px;vertical-align:top;text-align:left}
+th{background:#EAF0FA;font-weight:700;font-size:9.5pt}
+td.c{width:26px;text-align:center;font-size:12pt}
+td.w{white-space:nowrap;font-weight:500}
+.done td{color:#3b4150}
+.todo td.c{color:#1F4FD8}
+.tag{display:inline-block;font-size:8.5pt;font-weight:700;padding:1px 7px;border-radius:10px;background:#1F4FD8;color:#fff}
+.tag.g{background:#8b93a5}
+.note{background:#F4F6FB;border-left:4px solid #1F4FD8;padding:8px 12px;margin:8px 0;font-size:10pt}
+.warn{border-left-color:#C2410C;background:#FFF5EE}
+small{color:#5a6070}
+</style></head><body>
+
+<h1>4팀 기말 제출 체크리스트</h1>
+<div class="sub">2026. 12. 13. 새벽 기준 · 금융데이터인텔리전스 4팀 (은예원 · 위영섭 · 정아영 · 하이안)</div>
+
+<div class="dl">
+  <div><b>제출 마감</b><span>12/13(일) 23:59 · LMS</span></div>
+  <div><b>발표</b><span>12/16 · S10110 · 7분 + 질의 7분</span></div>
+  <div><b>발표자</b><span>위영섭(1–11) · 정아영(12–20)</span></div>
+</div>
+
+<h2>지금부터 할 일</h2>
+<table class="todo">
+<tr><th></th><th>할 일</th><th>담당</th><th>언제</th></tr>
+<tr><td class="c">☐</td><td><b>main을 ZIP과 같게 맞추기</b><br><small>README.md, Quant/src/README_2026.md, 04_model.py 3개. 마감 뒤에는 git을 고치면 안 됨</small></td><td class="w">영섭(PR) → 이안(머지)</td><td class="w">오늘 중</td></tr>
+<tr><td class="c">☐</td><td><b>보고서 부록 E 역할 확인</b><br><small>자기 줄 확인하고 고칠 점 영섭에게 전달 → 영섭이 PDF 마지막으로 다시 생성</small></td><td class="w">전원 → 영섭</td><td class="w">오늘 오후</td></tr>
+<tr><td class="c">☐</td><td><b>슬라이드 PDF 만들기</b><br><small>슬라이드 페이지 Export → PDF, 이름을 FDI_Final_Team04_Slides.pdf로</small></td><td class="w">영섭</td><td class="w">오늘 중</td></tr>
+<tr><td class="c">☐</td><td><b>최종 파일 3개 단톡 공유</b><br><small>보고서 PDF · 슬라이드 PDF · Team04.zip. 모두 같은 파일로 제출</small></td><td class="w">영섭</td><td class="w">위 두 개 끝나면</td></tr>
+<tr><td class="c">☐</td><td><b>개인 기여 확인서</b><br><small>맡은 업무 + 팀원 4명을 기여도 높은 순으로, 각자 업무·진행 경과를 표에 간단히</small></td><td class="w">각자</td><td class="w">마감 전</td></tr>
+<tr><td class="c">☐</td><td><b>LMS 업로드</b> <span class="tag">각자 계정으로 4개 모두</span><br><small>① FDI_Final_Team04_Report.pdf ② FDI_Final_Team04_Slides.pdf ③ Team04.zip ④ 본인 확인서</small></td><td class="w">각자</td><td class="w">23:59 전</td></tr>
+<tr><td class="c">☐</td><td><b>발표 연습</b><br><small>7분 맞추기 · 영섭→아영 넘기는 부분 · "모든 팀원 1회 발언" 규칙이면 예원·이안 질의응답 분담</small></td><td class="w">영섭 · 아영 (+전원)</td><td class="w">12/14–15</td></tr>
+</table>
+
+<div class="note warn"><b>지우면 안 되는 것.</b> 제출용 드라이브 폴더(FDI_Team04_제출용_데이터, 영섭 학교 계정). ZIP 안 README가 이 링크를 가리킴. 성적 나올 때까지 그대로 둘 것.</div>
+
+<h2>끝난 것</h2>
+<table class="done">
+<tr><th></th><th>항목</th><th>확인한 내용</th></tr>
+<tr><td class="c">☑</td><td class="w">보고서 내용</td><td>빈칸 전부 채움 (부록 E만 각자 확인). 비교 모델 표, 2026 예측, 수집일, 변수 명세, test 파일 접근 시점까지 반영. 25쪽</td></tr>
+<tr><td class="c">☑</td><td class="w">코드·데이터 ZIP</td><td>59개 파일. 코드는 main과 같고 04는 최종 실행 커밋과 바이트까지 같음. 2026 외부 자료 5개는 data/processed/. 맥 부산물·.vscode 없음. 기사 원문·제목·API 키 없음</td></tr>
+<tr><td class="c">☑</td><td class="w">predictions_self_test.csv</td><td>36,305행, sha256 28eca286… · ZIP과 드라이브 모두</td></tr>
+<tr><td class="c">☑</td><td class="w">predictions.csv (2026)</td><td>2026 자료는 교수님만 보유 → 교수님이 우리 코드로 생성. build_dataset_2026.py + predict_2026.py 준비 완료. 배포 파일 6개만 넣으면 실행되는 것 확인</td></tr>
+<tr><td class="c">☑</td><td class="w">data_manifest.csv</td><td>아영 최종본 (2026 자료 5행 포함, 34행)</td></tr>
+<tr><td class="c">☑</td><td class="w">재배포 제한 문서</td><td>docs/재배포_제한_자료_목록과_재수집_절차.md</td></tr>
+<tr><td class="c">☑</td><td class="w">제출용 드라이브</td><td>허용 파일 16개만, 링크 보기 공개. README 두 곳에 링크</td></tr>
+<tr><td class="c">☑</td><td class="w">재현 확인</td><td>아영 Windows Docker 재실행 → 해시 같음, test IC 0.1309</td></tr>
+<tr><td class="c">☑</td><td class="w">비교 모델</td><td>LightGBM 0.1325 · RF 0.1323 (XGBoost 0.1309) · 동결 문서 7절 설정</td></tr>
+<tr><td class="c">☑</td><td class="w">슬라이드 내용</td><td>근거 → 결과 → 한계 순, 발표자 노트 영섭·아영 배분</td></tr>
+</table>
+
+<h2>발표 질의응답 대비 (보고서 부록 F)</h2>
+<table>
+<tr><th>예상 질문</th><th>답</th></tr>
+<tr><td>RF·LightGBM이 test에서 더 높은데 왜 XGBoost?</td><td>모델은 test 전(11/26)에 정함. 당시 차이 유의하지 않음(t ≤ 1.2), 목표가 상향에 반응한 건 XGBoost뿐, RF는 15배 느림. test 차이도 0.002 이내</td></tr>
+<tr><td>test 보고 모델 정한 것 아니냐?</td><td>test 파일은 12/5에 입력 생성에만 사용. IC는 동결(12/8)·사전 등록(12/11) 뒤 12/12에 처음 계산</td></tr>
+<tr><td>H1·H2가 반대로 나왔는데?</td><td>가설 안 바꾸고 기각으로 적음. 반대 방향은 test 전에 H1′·H2′로 등록해 한 번만 판정 (H1′ 방향만 같음, H2′ 기각)</td></tr>
+<tr><td>tp_up은 4%만 1인데 의미가 있나?</td><td>예측 기여는 작지만 근거는 통제 후 FM 효과(t 2.2). 상위 200 안에서는 IC +0.0046</td></tr>
+</table>
+
+</body></html>
