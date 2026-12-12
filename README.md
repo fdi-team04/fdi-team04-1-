@@ -73,7 +73,7 @@ ctrl + C
 | 순서 | 파일 | 읽는 것 | 만드는 것 | 건너뛰기·옵션 |
 |---|---|---|---|---|
 | 01 | `src/01_load_clean.py` | `data/Project/` 배포 18개 | `panel.parquet` (warmup·train), `test_panel.parquet` (test) | 있으면 건너뜀. `--rebuild`로 다시 |
-| 02 | `src/02_features.py` | panel·test_panel + 외부 자료 7개 | `features.parquet` (2002-04 ~ 2021-11), `test_features.parquet` (2021-12 ~ 2025-12) | 있으면 건너뜀 (없는 것만 만듦). `--build` 다시 계산, `--collect` KRX 수집 |
+| 02 | `src/02_features.py` | panel·test_panel + 외부 자료 7개 | `features.parquet` (2002-04 ~ 2021-11), `test_features.parquet` (2021-12 ~ 2025-11, target 있는 행) | 있으면 건너뜀 (없는 것만 만듦). `--build` 다시 계산, `--collect` KRX 수집 |
 | 03 | `src/03_join_news.py` | 정형 2개 + `tables/` 목표가 표 2개 | `model_input.parquet` | 2022 이후 행이 있는데 2022이후 뉴스 표가 없으면 멈춤 |
 | 04 | `src/04_model.py` | `model_input.parquet` | `predictions.parquet` (검증 IC) / `--freeze`: `Quant/models/` / `--final`: `predictions_self_test.csv` | 필요한 열이 없으면 멈춤 |
 | 05 | `src/05_evaluate.py` | `predictions.parquet` | `ic_monthly.csv`, `ic_summary.csv`, `ic_by_year.csv`, `ic_judge.csv`, `ic_valid.png` (`--final` 뒤 `ic_test.png`) | |
@@ -220,7 +220,7 @@ Quant/data/
 1. **검증**: `docker compose run --rm pipeline` → `ic_summary.csv`의 `all valid xgb/5` 평균 IC가 0.097 근처인지 확인 (12/7 로컬 실행 0.0971).
 2. **동결**: `docker compose run --rm pipeline python run_all.py --freeze` → `Quant/models/xgb_freeze.json`과 `freeze_info.json`(학습 행 수·데이터 해시·모델 해시)이 생긴다. 이때 `data/processed/`에 `test_features.parquet`가 없어야 한다 (있으면 03이 2022이후 뉴스 표를 요구하며 멈춘다).
 3. **기록**: `git add Quant/models/` → 커밋 → `git tag model-freeze` → 브랜치와 태그를 push.
-4. **test 준비**: `docker compose run --rm pipeline python run_all.py --all`로 02가 `test_features.parquet`(2021-12 ~ 2025-12)를 만든다. 2022이후 뉴스 표는 `tables/`에 있다.
+4. **test 준비**: `docker compose run --rm pipeline python run_all.py --all`로 02가 `test_features.parquet`(2021-12 ~ 2025-11, target 있는 행)를 만든다. 2022이후 뉴스 표는 `tables/`에 있다.
 5. **최종 예측**: `docker compose run --rm pipeline python run_all.py --final`을 **한 번** 돌린다 → `data/processed/predictions_self_test.csv` (month = 예측 대상 월 2022-01 ~ 2025-12, code, score). 05가 test IC(`ic_test.png`)도 계산한다.
 
 ### 동결 기록 (1~3단계 완료, 12/8)

@@ -3,7 +3,7 @@
 입력  data/processed/panel.parquet, test_panel.parquet(있으면)   01 출력
       data/processed/ 외부 자료 (BUILD_INPUTS·TEST_BUILD_INPUTS: KRX 수집 3종 + CD91 금리)
 출력  data/processed/features.parquet       2002-04 ~ 2021-11 행 (03_join_news 입력)
-      data/processed/test_features.parquet  2021-12 ~ 2025-12 행 (test_panel이 있을 때만)
+      data/processed/test_features.parquet  2021-12 ~ 2025-11 행, target 있는 행만 (test_panel이 있을 때만)
       열 이름: month, code, ..., retail_nb, foreign_nb (save_features가 바꾼다)
 실행  python src/02_features.py            결과 파일이 있으면 건너뛴다 (run_all.py --all도 같다)
       python src/02_features.py --build    있어도 다시 계산한다 (외부 자료 필요)
@@ -4861,8 +4861,8 @@ def data_cleaning_pipeline(base_df: pd.DataFrame, start_date: str,
                            save_path: Path, drop_target_na: bool = True) -> pd.DataFrame:
     """결측 처리·정리 → save_path(csv) 저장. 처리된 DataFrame을 돌려준다.
 
-    drop_target_na=False (test): 정답(다음 달 수익률)을 모르는 행도 예측해야 하므로 target 결측 행을 지우지 않는다.
-                                 대신 그달 시가총액이 없는 행(상장 전·폐지 후)만 지운다.
+    drop_target_na=True (기본, train·test 모두): 정답(다음 달 수익률)이 없는 행을 지운다.
+    drop_target_na=False: target 결측 행을 남기고 그달 시가총액이 없는 행(상장 전·폐지 후)만 지운다 (지금 흐름에서는 쓰지 않음).
     """
 
     # 1. PBR 수집 오류 처리
@@ -4880,7 +4880,7 @@ def data_cleaning_pipeline(base_df: pd.DataFrame, start_date: str,
     # 5. 거래 관련 파생 변수 결측치 처리
     base_df = fill_trading_features_missing(base_df)
         
-    # 6. target 결측 행 제거 (test는 시가총액이 없는 행만 제거)
+    # 6. target 결측 행 제거 (drop_target_na=False면 시가총액이 없는 행만 제거)
     if drop_target_na:
         base_df = drop_missing_target_rows(base_df)
     else:
@@ -4968,7 +4968,9 @@ def build_features(save_train: bool = True, save_test: bool = True) -> None:
     train 행의 값은 과거 자료만 쓰므로 이어 붙여도 바뀌지 않는다.
 
     features.parquet       : 2002-04 ~ 2021-11 행 (target 있는 행만, 예원 결측 규칙)
-    test_features.parquet  : 2021-12 ~ 2025-12 행 (target 결측 행도 남김: 정답을 모르는 마지막 달도 예측해야 함)
+    test_features.parquet  : 2021-12 ~ 2025-11 행 (train과 같이 target 있는 행만.
+                             --final에 쓴 드라이브 12/9 test_features.parquet와 같은 행 규칙: 정답 없는 행이 끼면
+                             그달 월별 순위가 바뀌어 다른 종목 점수도 달라진다)
     """
     use_test = TEST_PANEL.is_file()
 
@@ -5017,7 +5019,7 @@ def build_features(save_train: bool = True, save_test: bool = True) -> None:
         save_features(input_path=PROC / "final_structured_data.csv", output_path=FEATURES)
     if use_test and save_test:
         data_cleaning_pipeline(df[month >= TEST_ROW], start_date=f"{TEST_ROW}-01",
-                               save_path=PROC / "test_structured_data.csv", drop_target_na=False)
+                               save_path=PROC / "test_structured_data.csv", drop_target_na=True)
         save_features(input_path=PROC / "test_structured_data.csv", output_path=TEST_FEATURES)
 
 

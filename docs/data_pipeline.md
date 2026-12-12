@@ -67,7 +67,7 @@ flowchart TD
     TPANEL["test_panel.parquet<br/>2022-01 ~ 2025-12"]
     S02["02_features.py"]
     FEAT["features.parquet<br/>2002-04 ~ 2021-11"]
-    TFEAT["test_features.parquet<br/>2021-12 ~ 2025-12"]
+    TFEAT["test_features.parquet<br/>2021-12 ~ 2025-11"]
     S03["03_join_news.py"]
     MI["model_input.parquet"]
     S04["04_model.py"]
@@ -172,7 +172,7 @@ flowchart TD
 | `panel.parquet` | 2000-01 ~ 2021-12, 종목×월 전체 | Month, Stock_Code, adjusted_monthly_return, company_name, isin, market_cap, end_price, shares_outstanding |
 | `test_panel.parquet` | 2022-01 ~ 2025-12 | 위와 같음 |
 | `features.parquet` | 2002-04 ~ 2021-11, target 있는 행 | month, code, 정형 원값(market_beta_24m, PBR, momentum_12_2, volatility_12m, shares_outstanding_growth_12m, **retail_nb, foreign_nb**, idiosyncratic_volatility_24m, momentum_6_2, …), 거래 변수(turnover, volume_surge, amihud_illiquidity), target, 결측 처리 표시 열 |
-| `test_features.parquet` | 2021-12 ~ 2025-12, 시가총액 있는 행 (target 결측 행도 남김) | 위와 같음 |
+| `test_features.parquet` | 2021-12 ~ 2025-11, target 있는 행 (train과 같은 규칙, `--final`에 쓴 드라이브 12/9 파일과 같음) | 위와 같음 |
 | `model_input.parquet` | features + test_features 전체 | 위 + news_missing, tp_up, n_tp_up, n_news, n_tp_down, n_earn_up_v1 |
 | `predictions.parquet` | 검증 행 2011-01 ~ 2021-11 × 단계 6개 (+ `--final`이면 test 행) | month(행의 달), code, target, score, stage, news_missing |
 
