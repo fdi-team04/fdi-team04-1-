@@ -17,8 +17,8 @@ CONFIG_PATH = QUANT / "config.yaml"
 with CONFIG_PATH.open(encoding="utf-8") as config_file:
     cfg = yaml.safe_load(config_file)
 
-RAW = Path(cfg["data_dir"]) / "raw"
-PROC = Path(cfg["data_dir"]) / "processed"
+RAW = QUANT / cfg["data_dir"] / "raw"
+PROC = QUANT / cfg["data_dir"] / "processed"
 
 WIDE = {
     'adjusted_monthly_return': 'adjusted_monthly_return',
@@ -52,7 +52,16 @@ def normalize(df):
 
 
 def build_base_panel(raw, proc, loader):
-    wide = {name: read_csv(raw / f'test_2026__{suffix}.csv') for suffix, name in WIDE.items()}
+    paths = {
+        name: raw / f'test_2026__{suffix}.csv'
+        for suffix, name in WIDE.items()
+    }
+    missing = [path for path in paths.values() if not path.is_file()]
+    if missing:
+        raise FileNotFoundError(
+            '2026년 배포 CSV 누락:\n' + '\n'.join(f' - {path}' for path in missing)
+        )
+    wide = {name: read_csv(path) for name, path in paths.items()}
     loader.check_data_structure(wide)
     base = normalize(loader.convert_to_long(wide))
     base = base.sort_values(KEY).reset_index(drop=True)

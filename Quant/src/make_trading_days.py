@@ -64,7 +64,10 @@ def yahoo_days(first: int, last: int) -> pd.Series:
 
 
 # config.yaml에서 기간 시작/끝 연도와 테이블 저장 경로를 읽어온다.
-cfg = yaml.safe_load(open("config.yaml", encoding="utf-8"))
+QUANT_DIR = Path(__file__).resolve().parent.parent
+CONFIG_PATH = QUANT_DIR / "config.yaml"
+with CONFIG_PATH.open(encoding="utf-8") as config_file:
+    cfg = yaml.safe_load(config_file)
 first = int(cfg["periods"]["warmup"][0][:4])                    # 시작 연도: 예) "2000-01-01" -> 2000
 last = int(cfg["periods"]["test"][1][:4])                       # 끝 연도: 예) "2025-12-31" -> 2025
 
@@ -76,8 +79,9 @@ month_end = days.groupby(days.dt.to_period("M")).max()  # 월별 마지막 거�
 assert len(month_end) == (last - first + 1) * 12, f"달 수가 맞지 않는다: {len(month_end)}"
 
 # CSV 경로 만들고, 날짜만 YYYY-MM-DD 형식으로 저장한다.
-path = f"{cfg['tables_dir']}/last_trading_days.csv"
-os.makedirs(cfg["tables_dir"], exist_ok=True)  # 저장소에 tables/가 없을 때 저장 단계에서 실패하지 않게
+output_dir = QUANT_DIR / cfg["tables_dir"]
+path = output_dir / "last_trading_days.csv"
+os.makedirs(output_dir, exist_ok=True)  # 저장소에 tables/가 없을 때 저장 단계에서 실패하지 않게
 month_end.dt.strftime("%Y-%m-%d").to_frame("date").to_csv(path, index=False)
 
 # 결과 확인용 출력: 저장된 개월 수와 첫/마지막 거래일을 보여준다.
