@@ -282,7 +282,7 @@ CAP 표 13. 누수 점검표
 - **predictions.csv** (2026.01–06): 2026 스크립트가 동결 모델로 만든다. 【행 수】
 - **02부터 다시 만들기.** 공식 final은 test 정형 파일로 은예원이 만든 드라이브 파일(12/9)을 썼다. 그 뒤 저장소 02의 고유변동성 계산(초과수익률, 표본표준편차 n−1)과 test 행 규칙(train과 같이 정답 있는 행만)을 동결 학습 데이터와 같게 맞췄다(커밋 9efa165, 0db8866). 이 코드로 Docker에서 run_all.py --all --final을 실행하면 test 정형 파일을 02가 새로 만들고, predictions_self_test.csv가 제출 파일과 **바이트까지 같다**(sha256 28eca286…, test IC 0.1309, 검증 IC 0.0971, 학습 데이터 경고 없음; 하이안 12/12, 브랜치 merge-test2-into-main 58d8b3f).
 - **train 정형 파일은 동결 때 파일을 쓴다.** 02로 train을 다시 계산하면 값은 드라이브 파일과 1e−9 안에서 같지만, 끝자리 차이로 월별 순위의 동점 처리가 mom 167행, mom6 799행에서 달라져 학습 데이터 해시가 동결 값과 다르다(ce9962f2… vs a205a6ce…). 그래서 재현 절차는 동결 모델을 학습한 features.parquet를 그대로 받아 쓰며(README 재현 절, 입력 파일 10개 sha256은 inputs_sha256.txt), 동결 모델은 다시 학습하지 않는다.
-- **재현 확인.** 만들지 않은 팀원(정아영)이 새 폴더에 저장소를 받아 README만 보고 Docker로 실행해 같은 해시가 나오는지 확인한다. 【정아영 새 폴더 재현 결과】
+- **재현 확인.** 만들지 않은 팀원(정아영)이 새 폴더에 저장소를 받아 README만 보고 Docker로 실행해 같은 해시가 나오는지 확인했다. 정아영이 새 폴더에 merge-test2-into-main을 받아 README대로 Windows Docker에서 run_all.py --all --final을 실행한 결과, predictions_self_test.csv가 36,305행, sha256 28eca286…으로 제출 파일과 같았고 test IC 0.1309, 검증 IC 0.0971, 학습 데이터 경고 없음이었다(12/12). 막힌 곳은 두 가지였다: Windows에는 sha256sum이 없어 해시 확인 명령을 따로 적어야 했고, 첫 실행에서 02가 csv를 쓰다 입출력 오류로 한 번 멈춰 같은 명령으로 다시 실행해 끝났다. 두 가지는 README에 Windows용 해시 명령(certutil -hashfile 파일 SHA256 또는 PowerShell Get-FileHash)과 "멈추면 같은 명령으로 한 번 더 실행" 안내로 추가한다 〔README 반영 확인〕.
 
 # 4. 분석 결과 및 최종 모형
 
