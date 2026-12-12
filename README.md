@@ -31,7 +31,8 @@ git checkout merge-test2-into-main
 
 ### 2. 드라이브에서 받을 파일 (10개, 약 46MB)
 
-팀 드라이브: https://drive.google.com/drive/folders/10KvLOTPNMj8fSRgCIDSxibG9YGLlMwo_
+팀 드라이브: https://drive.google.com/drive/folders/1buTViE-Y8CRLBkn9RaNOndnt_m4Si_jV
+받은 파일은 전부 Quant/data/processed/에 넣는다
 
 ```
 팀 드라이브 (위 링크)
