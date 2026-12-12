@@ -1,11 +1,14 @@
 """[01] 배포 데이터 불러오기·결합·시점 정렬   담당: A
 
-입력  data/raw/  (warmup·train CSV, 행=월 열=6자리 종목코드)
-출력  data/processed/panel.parquet  (long 형식: month, code, ret, me, ...)
-형식  month = "YYYY-MM" 문자열, code = 6자리 문자열, 값 컬럼은 float64
+입력  data/Project/  (config의 provided_dir. 배포 18개 파일 = warmup·train 12개 + test 6개, 행=월 열=6자리 종목코드)
+      warmup·train 파일이 없으면 드라이브 공개 폴더에서 받는다 (gdown)
+출력  data/processed/panel.parquet       warmup·train (2000-01 ~ 2021-12, long 형식: Month, Stock_Code, 값 6개)
+      data/processed/test_panel.parquet  test (2022-01 ~ 2025-12, 같은 형식. test 파일 6개가 있을 때만)
+실행  두 파일 중 없는 것만 만든다. 다시 만들려면 `python src/01_load_clean.py --rebuild`
 """
 
 from pathlib import Path
+import sys
 from typing import Literal
 import matplotlib.pyplot as plt
 import numpy as np
@@ -16,7 +19,7 @@ import yaml
 CONFIG_PATH = Path(__file__).resolve().parent.parent / "config.yaml"
 with CONFIG_PATH.open(encoding="utf-8") as config_file:
     cfg = yaml.safe_load(config_file)
-RAW = Path(cfg["data_dir"]) / "raw"
+RAW = Path(cfg["data_dir"]) / cfg.get("provided_dir", "Project")  # 배포 18개 파일 폴더
 PROC = Path(cfg["data_dir"]) / "processed"
 
 
@@ -25,7 +28,7 @@ PROC = Path(cfg["data_dir"]) / "processed"
 # --------------------------------------------------
 
 def load_provided_data(folder_url: str,) -> dict[str, pd.DataFrame]:
-    
+
     RAW.mkdir(parents=True, exist_ok=True)
 
     gdown.download_folder(
@@ -34,27 +37,37 @@ def load_provided_data(folder_url: str,) -> dict[str, pd.DataFrame]:
         quiet=False
     )
 
-    return {
-        file.stem: pd.read_csv(file, encoding="utf-8-sig")
-        for file in RAW.glob("*.csv")
-        if "warmup" in file.stem.lower() or "train" in file.stem.lower()
-    }
+    return load_provided_data_from_local()
 
 
 def load_provided_data_from_local() -> dict[str, pd.DataFrame]:
-    
+    """warmup·train 파일만 읽는다 (test는 읽지 않는다).
+
+    파일 이름 순서로 읽는다. glob 순서는 운영체제마다 달라서, 순서를 정하지 않으면
+    warmup과 train의 열 순서가 달라져 combine_and_save_long_data에서 멈춘다.
+    """
     return {
         file.stem: pd.read_csv(file, encoding="utf-8-sig")
-        for file in RAW.glob("*.csv")
+        for file in sorted(RAW.glob("*.csv"))
         if "warmup" in file.stem.lower() or "train" in file.stem.lower()
     }
 
 
-def load_provided_test_data_from_local() -> dict[str, pd.DataFrame]:
+def has_provided_data_locally() -> bool:
+    """warmup·train 배포 파일 12개가 모두 폴더에 있는가"""
+    return len(load_provided_file_names()) == 12
 
+
+def load_provided_file_names() -> list[str]:
+    return [f.stem for f in sorted(RAW.glob("*.csv"))
+            if "warmup" in f.stem.lower() or "train" in f.stem.lower()]
+
+
+def load_provided_test_data_from_local() -> dict[str, pd.DataFrame]:
+    """test 배포 파일 6개를 읽는다. 파일 이름 순서로 읽어 운영체제마다 열 순서가 달라지지 않게 한다."""
     return {
         file.stem: pd.read_csv(file, encoding="utf-8-sig")
-        for file in RAW.glob("*.csv")
+        for file in sorted(RAW.glob("*.csv"))
         if "test" in file.stem.lower()
     }
 
@@ -644,8 +657,11 @@ def show_monthly_return_trend(warmup_train_long: pd.DataFrame) -> None:
 def long_data_pipeline() -> pd.DataFrame:
     
     folder_url = "https://drive.google.com/drive/folders/1qWVfJ50mYzVxwB8wlYn4MKfBfPC6speu?usp=sharing"
-    provided_data = load_provided_data(folder_url)
-    # provided_data = load_provided_data_from_local()
+    if has_provided_data_locally():  # data/Project에 배포 파일이 있으면 그대로 쓴다
+        provided_data = load_provided_data_from_local()
+    else:
+        print(f"[01] {RAW}에 배포 파일이 없어 드라이브에서 받는다")
+        provided_data = load_provided_data(folder_url)
 
     warmup_dict = {
         key: value
@@ -716,13 +732,28 @@ def long_data_pipeline_for_test_data() -> pd.DataFrame:
 
 def main():
 
-    # warmup_train_long = long_data_pipeline()
-    # warmup_train_long = load_long_data_from_local()
-    # eda_pipeline(warmup_train_long)
-    # check_output_exists()
+    """panel.parquet·test_panel.parquet 중 없는 것만 만든다. --rebuild면 둘 다 다시 만든다.
 
-    # long_data_pipeline_for_test_data()
-    check_test_output_exists()
+    EDA 그림이 필요하면: eda_pipeline(load_long_data_from_local())
+    """
+    rebuild = "--rebuild" in sys.argv
+
+    panel = PROC / "panel.parquet"
+    if panel.is_file() and not rebuild:
+        print(f"[01] {panel} 있음 → 건너뜀 (다시 만들려면 --rebuild)")
+    else:
+        long_data_pipeline()  # combine_and_save_long_data가 panel.parquet를 저장한다
+        print(f"[01] {panel} 저장")
+
+    test_panel = PROC / "test_panel.parquet"
+    n_test = len(load_provided_test_data_from_local()) if RAW.is_dir() else 0
+    if test_panel.is_file() and not rebuild:
+        print(f"[01] {test_panel} 있음 → 건너뜀 (다시 만들려면 --rebuild)")
+    elif n_test == 6:
+        long_data_pipeline_for_test_data()
+        print(f"[01] {test_panel} 저장")
+    else:
+        print(f"[01] {RAW}에 test 배포 파일이 {n_test}/6개라 test_panel.parquet은 만들지 않는다 (train만 진행)")
 
 
 if __name__ == "__main__":
