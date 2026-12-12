@@ -26,7 +26,7 @@ def set_after_tab(p, text, hl=False):
 set_after_tab(P[4], '04')
 set_after_tab(P[5], '손은 눈보다 빠르고, 퀀트는 손보다 빠르다: 목표가 상향 기사와 투자자 수급으로 본 코스피 종목의 다음 달 수익률 순위 예측')
 set_after_tab(P[6], '2026. 12. 13.')
-p7 = P[7]; set_after_tab(p7, '0.0___', hl=True); p7.add_run('   (2022–2025년 자체 테스트, 최종 모형)')
+p7 = P[7]; set_after_tab(p7, '0.1309'); p7.add_run('   (2022–2025년 자체 테스트, 최종 모형)')
 team = [('위영섭', '60211068', '경영대학 국제통상학과'), ('은예원', '60221336', '융합소프트웨어학부 응용소프트웨어전공'),
         ('정아영', '60225088', '융합소프트웨어학부 응용소프트웨어전공'), ('하이안', '60235247', '융합소프트웨어학부 데이터사이언스전공')]
 t0 = d.tables[0]
@@ -138,6 +138,10 @@ while i < len(lines):
                 rows.append(cells)
             i += 1
         add_table(rows, widths); continue
+    elif l.startswith('IMG '):   # IMG 파일경로 폭mm
+        flush(); _, path, wmm = l.split()
+        p = add_par(); p.alignment = 1; p.paragraph_format.first_line_indent = Mm(0)
+        p.add_run().add_picture(path, width=Mm(float(wmm)))
     elif l.startswith('- '):
         flush(); p = add_par(); p.paragraph_format.left_indent = Mm(4); p.paragraph_format.first_line_indent = Mm(-4)
         fill(p, '· ' + l[2:])
