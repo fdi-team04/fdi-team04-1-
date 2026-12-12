@@ -89,6 +89,9 @@ Windows(Git Bash)·Linux:
 sha256sum -c ../inputs_sha256.txt
 ```
 
+Windows에서 Git Bash가 없으면 파일마다 해시를 보고 `inputs_sha256.txt`의 값과 눈으로 비교한다 (대소문자는 무시).
+명령 프롬프트는 `certutil -hashfile 파일경로 SHA256`, PowerShell은 `Get-FileHash 파일경로`.
+
 `FAILED`가 나온 파일은 드라이브에서 다시 받는다.
 
 ```bash
@@ -116,13 +119,15 @@ docker compose run --rm pipeline python run_all.py --all --final
 - `[04] predictions_self_test.csv 저장: 예측 대상 월 2022-01 ~ 2025-12, 36,305행 (동결 모델, 재학습 없음)`
 - `[04] 경고`로 시작하는 줄이 없어야 한다
 
+02가 입출력 오류(`OSError`, `Input/output error` 등)로 멈추면 같은 명령을 한 번 더 실행한다. 그래도 멈추거나 6번 해시가 다르면 `Quant/data/processed/test_features.parquet`를 지우고 다시 실행한다.
+
 ### 6. 결과 확인
 
 ```bash
 shasum -a 256 Quant/data/processed/predictions_self_test.csv
 ```
 
-Windows PowerShell은 `Get-FileHash Quant\data\processed\predictions_self_test.csv`(대문자로 나온다).
+Windows 명령 프롬프트는 `certutil -hashfile Quant\data\processed\predictions_self_test.csv SHA256`, PowerShell은 `Get-FileHash Quant\data\processed\predictions_self_test.csv`(대문자로 나온다).
 
 | 확인할 것 | 기대값 |
 |---|---|
@@ -237,7 +242,7 @@ ctrl + C
 
 - 2022 이후 기사는 신규 종목이 들어간 회사 목록으로 정리한다: 1번 앞에 `COMPANY_LIST=tables/company_list_최종.csv`를 붙인다 (기본값은 `company_list.csv`).
 - 1번은 train과 같은 매칭 보정(`아영_정리보정.py`: 이름 사용 기간 + match_rules v2)을 거친다. 12/12 전 코드는 이 보정이 빠져 있어서 지주사 분할로 이름이 겹치는 종목(오리온, 종근당, BGF리테일, 우리금융지주 등)의 기사가 모두 빠졌다. 출력 폴더의 `deduped_names.pkl`이 있으면 엑셀을 다시 읽지 않고 빨리 끝난다.
-- 3번의 `<수집대상 폴더>`는 `수집대상_2022_상위200.csv` ~ `수집대상_2026_상위200.csv`가 있는 폴더다. 이 파일들은 12/8에 git에서 뺐으므로 드라이브에서 받는다 (영섭 작성).
+- 3번의 `<수집대상 폴더>`는 `tables`다 (`수집대상_2022_상위200.csv` ~ `수집대상_2026_상위200.csv`, 영섭 작성).
 
 ## 파일 구조
 
@@ -284,6 +289,7 @@ fdi-team04-1-/
     │   ├── 겹치는이름_최종_근거.csv
     │   ├── 목표가상향_변수_합치기용.csv     03 입력 (2001-01 ~ 2021-12)
     │   ├── 목표가상향_변수_2022이후.csv     03 입력 (2022-01 ~ 2026-06)
+    │   ├── 수집대상_2022~2026_상위200.csv  5개, 2022이후 tp 표 입력 (전년 12월 말 시총 상위 200)
     │   └── last_trading_days.csv    (지금 쓰지 않음)
     └── models/                      04 --freeze가 만듦. 동결 커밋에 포함
         ├── xgb_freeze.json          동결 모델

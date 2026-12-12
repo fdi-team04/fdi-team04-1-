@@ -54,7 +54,7 @@ flowchart TD
         SCR["영섭_테마스크리닝.py<br/>(theme_rules.py)"]
         THM["theme_monthly.csv"]
         TP1["영섭_목표가변수만들기.py"]
-        TP2["영섭_목표가변수_2022이후.py<br/>(수집대상_YYYY_상위200.csv, 드라이브)"]
+        TP2["영섭_목표가변수_2022이후.py<br/>(tables/수집대상_YYYY_상위200.csv)"]
     end
 
     subgraph TBL["tables/ (git에 올림, 원문 없음)"]
@@ -131,7 +131,7 @@ flowchart TD
 |---|---|---|
 | 빅카인즈 기사 엑셀 | 드라이브 비공개 폴더 | 원문이라 git·제출물에 올리지 않음 |
 | 회사 목록 | `tables/company_list.csv` (git에 있음), 2022 이후 기사는 `tables/company_list_최종.csv` (`COMPANY_LIST=`로 지정) | 12/4 최종본. 열: code, name, first_month, last_month, name_first, name_last. `_최종`은 2022 이후 신규 33종목 추가 |
-| 2022~2026 수집 대상 | `수집대상_2022~2026_상위200.csv` (12/8 git에서 뺌, 드라이브) | 전년 12월 말 시총 상위 200. 2022이후 tp 표를 다시 만들 때만 필요 |
+| 2022~2026 수집 대상 | `tables/수집대상_2022~2026_상위200.csv` (git에 있음) | 전년 12월 말 시총 상위 200. 2022이후 tp 표를 다시 만들 때만 필요 |
 | 겹치는 이름 근거 | `tables/겹치는이름_최종_근거.csv` (git에 있음) | 회사명 기간을 정한 근거 (기록용) |
 
 ---
