@@ -326,8 +326,8 @@ Quant/data/
 │   ├── ic_*.csv,  ic_valid.png,  ic_test.png (--final 뒤)
 │   └── explain_fm.csv,  explain_shap.csv,  explain_shap.png
 ├── news/                            (선택) run_clean3 결과. 뉴스 표를 새로 만들 때만
-│   ├── train/                       articles_clean.csv, article_counts_code_month.csv, deduped_names.pkl
-│   └── test/                    같은 구성. train과 꼭 나눔 (캐시·결과 파일 이름이 같아 덮어씀)
+│   ├── train/                       article_counts_code_month.csv
+│   └── test/                        test_article_counts_code_month.csv
 └── archive/                         (선택) 쓰지 않는 옛 파일 보관. 코드는 읽지 않음
 ```
 

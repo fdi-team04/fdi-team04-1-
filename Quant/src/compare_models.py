@@ -37,10 +37,10 @@ SEED, KEEP = m04.cfg["seed"], ["month", "code", "target", "news_missing"]
 # 동결 문서 7절의 설정을 그대로 옮긴다. test 결과를 본 뒤에는 바꾸지 않는다.
 MODELS = {
     "xgb": lambda: m04.make_model("xgb"),  # 동결 설정 그대로 (valid 재학습용)
-    "lgbm": lambda: LGBMRegressor(n_estimators=300, max_depth=4, num_leaves=15, learning_rate=0.05,
+    "lgbm": lambda: LGBMRegressor(n_estimators=300, num_leaves=15, learning_rate=0.05,
                                   subsample=0.8, subsample_freq=1,  # subsample은 freq가 0이면 꺼져 있다
-                                  random_state=SEED, deterministic=True, force_row_wise=True, verbose=-1),
-    "rf": lambda: RandomForestRegressor(n_estimators=300, min_samples_leaf=100, max_features=1 / 3,
+                                  random_state=SEED, verbose=-1),
+    "rf": lambda: RandomForestRegressor(n_estimators=200, max_depth=8, min_samples_leaf=200, max_features=0.5,
                                         n_jobs=-1, random_state=SEED),
 }
 
