@@ -1,6 +1,8 @@
 """2026년 평가 데이터 생성.
-python build_dataset_2026.py [--raw-dir ...] [--proc-dir ...] [--drive-url ...]
-외부 데이터는 미리 수집된 CSV 사용.
+Quant 폴더에서 python src/build_dataset_2026.py [--raw-dir ...] [--proc-dir ...] [--drive-url ...]
+(Docker: 저장소 맨 위에서 docker compose run --rm pipeline python src/build_dataset_2026.py)
+외부 데이터는 미리 수집된 CSV 사용. 01·02·03(03_join_news)의 함수와 설정을 그대로 써서
+train·test(동결 모델 입력)와 같은 계산으로 만든다.
 """
 from pathlib import Path
 import argparse
@@ -9,7 +11,8 @@ import warnings
 import pandas as pd
 import yaml
 
-CONFIG_PATH = Path(__file__).resolve().parent.parent / "config.yaml"
+QUANT = Path(__file__).resolve().parent.parent
+CONFIG_PATH = QUANT / "config.yaml"
 
 with CONFIG_PATH.open(encoding="utf-8") as config_file:
     cfg = yaml.safe_load(config_file)
@@ -61,7 +64,7 @@ def build_base_panel(raw, proc, loader):
 def dataset_2026_pipeline(raw_dir=None, proc_dir=None, drive_url=None):
     loader = importlib.import_module('01_load_clean')
     f = importlib.import_module('02_features')
-    news = importlib.import_module('join_news')
+    news = importlib.import_module('03_join_news')
     raw = Path(raw_dir) if raw_dir else RAW
     proc = Path(proc_dir) if proc_dir else PROC
     raw.mkdir(parents=True, exist_ok=True)
@@ -87,6 +90,9 @@ def dataset_2026_pipeline(raw_dir=None, proc_dir=None, drive_url=None):
     df = f.join_pbr(df, read_csv(proc / 'pbr_2026.csv'))
     df = f.join_trading_data(df, read_csv(proc / 'monthly_trading_2026_01_2026_07.csv'), output_path=work / 'joined.csv')
     df = normalize(df)
+    # 02의 join_pbr는 outer join이라 PBR 자료에만 있는 종목·월도 붙는다 (02 build_features는 정리 단계에서 걸러진다).
+    # 여기서는 배포 데이터에 있는 종목·월만 남긴다 (= 왼쪽 결합).
+    df = df.merge(base[KEY], on=KEY, how='inner')
     if len(df) != len(base):
         raise ValueError('외부 데이터 결합 후 행 수 변경')
     history = normalize(read_csv(proc / 'test_investor_riskfree_pbr_trading.csv'))
@@ -98,13 +104,14 @@ def dataset_2026_pipeline(raw_dir=None, proc_dir=None, drive_url=None):
     df = normalize(pd.concat([history, df], ignore_index=True)).sort_values(KEY).reset_index(drop=True)
     df = f.add_investor_flow_ratios(df)
     df.to_csv(work / 'combined.csv', index=False, encoding='utf-8-sig')
-    # 기존 test_data_pipeline과 같은 CSV 경유 및 파라미터
+    # 02 build_features(train·test)와 같은 파라미터. 고유변동성은 동결 학습 데이터와 같은 계산
+    # (초과수익률, 최소 12개월, ddof=1)을 명시한다: 02 함수 기본값(원수익률, ddof=2)으로 두면 값이 달라진다.
     stages = [
         ('combined.csv', 'mmt.csv', f.calculate_momentum, 'base_df', 'output_path', {'min_months':8}),
         ('mmt.csv', 'vol.csv', f.calculate_volatility_12m, 'base_df', 'save_path', {'min_obs':9}),
         ('vol.csv', 'shares.csv', f.calculate_shares_outstanding_growth, 'df', 'save_path', {'max_fill_months':3}),
         ('shares.csv', 'beta.csv', f.calculate_market_beta_24m, 'input_df', 'output_file', {'window':24,'min_periods':12}),
-        ('beta.csv', 'ivol.csv', f.calculate_idiosyncratic_volatility_24m, 'input_df', 'output_file', {'window':24,'min_periods':12}),
+        ('beta.csv', 'ivol.csv', f.calculate_idiosyncratic_volatility_24m, 'input_df', 'output_file', {'window':24,'min_periods':12,'excess_return':True,'ddof':1}),
         ('ivol.csv', 'mom6.csv', f.calculate_momentum_6m, 'base_df', 'output_path', {'min_months':4}),
     ]
     for source, dest, func, input_arg, output_arg, kwargs in stages:
@@ -140,8 +147,9 @@ def dataset_2026_pipeline(raw_dir=None, proc_dir=None, drive_url=None):
     f.save_features(proc / 'final_test_structured_data_2026.csv', structured_path)
     structured = pd.read_parquet(structured_path)
     # 기존 뉴스 파일에 2026년 데이터가 포함되어 있으므로 별도 Concat 불필요
+    # 03과 같은 표: config의 news_test (Quant/tables/목표가상향_변수_2022이후.csv)
     news_df = news.normalize_join_keys(
-        read_csv(proc / '목표가상향_변수_2022이후.csv')
+        read_csv(QUANT / cfg['news_test'])
     )
     # Feature 기준 월(2025.12~2026.05)의 뉴스만 사용
     news_month = pd.to_datetime(news_df['month'], format='mixed').dt.to_period('M')

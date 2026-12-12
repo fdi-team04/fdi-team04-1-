@@ -9,7 +9,7 @@ __pycache__/
 
 # 데이터: 드라이브에 둔다 (빅카인즈 원문은 재배포 금지)
 data/
-*.xlsx
 
 # macOS
 .DS_Store
+.claude
