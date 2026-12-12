@@ -90,7 +90,18 @@ def make_model(name: str):
     if name == "ridge":
         from sklearn.linear_model import Ridge
         return Ridge()  # 변수가 이미 0~1 순위값이라 스케일링하지 않는다
+    # 모델링 추가(동결이후)
+    if name == "RandomForest":
+        from sklearn.ensemble import RandomForestRegressor
+        return RandomForestRegressor(random_state=cfg["seed"])
+    if name == "LGBM":
+        from lightgbm import LGBMRegressor
+        return LGBMRegressor(random_state=cfg["seed"])
+    if name == "CatBoost":
+        from catboost import CatBoostRegressor
+        return CatBoostRegressor(random_state=cfg["seed"], verbose=0)
     raise ValueError(f"모르는 모델: {name}")
+    
 
 
 def rank_target(df: pd.DataFrame) -> pd.Series:
